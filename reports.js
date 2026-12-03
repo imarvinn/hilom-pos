@@ -132,10 +132,14 @@ function renderSalesPage(page) {
             
         let reprintBtn = `<button class="save-btn" style="width:100%; background:#8c5d3a; padding: 6px 10px; font-size: 12px;" onclick="reprintReceipt('${sale.id}')">🖨️ Reprint</button>`;
 
+        const safeInvNo = String(invNo).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const safeLocation = String(displayLocation).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const safeMethod = String(method).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
         list.innerHTML += `<tr style="${trStyle}">
-            <td>${time}<br><small style="color:#8c5d3a; font-weight:bold;">${invNo}</small></td>
-            <td>${displayLocation}</td>
-            <td><span class="badge-method method-${method}">${method}</span></td>
+            <td>${time}<br><small style="color:#8c5d3a; font-weight:bold;">${safeInvNo}</small></td>
+            <td>${safeLocation}</td>
+            <td><span class="badge-method method-${safeMethod}">${safeMethod}</span></td>
             <td>₱${gross.toFixed(2)}</td>
             <td style="color:#557a46; font-weight:bold;">₱${net.toFixed(2)}</td>
             <td class="no-print" style="width:80px;">${actionBtn}${reprintBtn}</td>
@@ -400,7 +404,8 @@ async function reprintReceipt(saleId) {
         } else if (s.itemName) {
             // Checks for 'price' first, falls back to 'grossAmount' for room folios
             let singlePrice = s.price !== undefined ? s.price : (s.grossAmount || 0);
-            receiptItems.innerHTML += `<div class="receipt-item"><span>1x ${s.itemName}</span><span>₱${singlePrice.toFixed(2)}</span></div>`;
+            const safeItemName = String(s.itemName).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            receiptItems.innerHTML += `<div class="receipt-item"><span>1x ${safeItemName}</span><span>₱${singlePrice.toFixed(2)}</span></div>`;
         }
 
         const gross = s.grossAmount !== undefined ? s.grossAmount : (s.price || 0);
