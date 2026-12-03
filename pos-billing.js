@@ -1516,7 +1516,7 @@ function addIngredientRow(selectedName = "", qtyVal = "") {
         <select class="ing-name" onchange="updateIngredientRowMeta(this)" style="width: 100%; margin: 0; padding: 9px; box-sizing: border-box;">
             ${buildInventoryOptionsHTML(selectedName)}
         </select>
-        <input type="number" class="ing-qty" placeholder="Qty" min="0" step="any" value="${qtyVal !== "" && qtyVal !== undefined ? qtyVal : ""}" oninput="calculateMenuMargin()" style="width: 100%; margin: 0; padding: 9px; box-sizing: border-box;">
+        <input type="number" class="ing-qty" placeholder="Qty" min="0" step="any" value="${qtyVal !== "" && qtyVal !== undefined ? escapeMenuHTML(qtyVal) : ""}" oninput="calculateMenuMargin()" style="width: 100%; margin: 0; padding: 9px; box-sizing: border-box;">
         <span class="ing-unit-badge" style="font-size: 12px; font-weight: bold; color: #557a46; background: #e8f5e9; padding: 6px 4px; border-radius: 4px; text-align: center;">${escapeMenuHTML(unitText)}</span>
         <button type="button" onclick="removeIngredientRow(this)" title="Remove ingredient" style="background: #ffebee; color: #bd4b4b; border: 1px solid #f5c6cb; padding: 8px 0; border-radius: 6px; font-size: 13px; cursor: pointer; margin: 0;">✕</button>
     `;
