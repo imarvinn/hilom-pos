@@ -60,9 +60,9 @@ function renderInventoryPage(page) {
         if (item.expiry) {
             const expDate = new Date(item.expiry); const today = new Date(); today.setHours(0,0,0,0);
             const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
-            if (diffDays < 0) { expiryHTML = `<span class="status-expired" style="color:#c62828; font-weight:bold;">Expired</span><br><small>${item.expiry}</small>`; } 
-            else if (diffDays <= 7) { expiryHTML = `<span class="status-warning" style="color:#d4a373; font-weight:bold;">Expiring Soon</span><br><small>${item.expiry}</small>`; } 
-            else { expiryHTML = `<span class="status-ok" style="color:#2e7d32; font-weight:bold;">Good</span><br><small>${item.expiry}</small>`; }
+            if (diffDays < 0) { expiryHTML = `<span class="status-expired" style="color:#c62828; font-weight:bold;">Expired</span><br><small>${escapeInvHTML(item.expiry)}</small>`; } 
+            else if (diffDays <= 7) { expiryHTML = `<span class="status-warning" style="color:#d4a373; font-weight:bold;">Expiring Soon</span><br><small>${escapeInvHTML(item.expiry)}</small>`; } 
+            else { expiryHTML = `<span class="status-ok" style="color:#2e7d32; font-weight:bold;">Good</span><br><small>${escapeInvHTML(item.expiry)}</small>`; }
         }
 
         const unitLabel = item.unit || "";
@@ -77,18 +77,18 @@ function renderInventoryPage(page) {
 
         invList.innerHTML += `
             <tr>
-                <td><strong>${item.name || 'Unnamed'}</strong></td>
+                <td><strong>${escapeInvHTML(item.name || 'Unnamed')}</strong></td>
                 <td>
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <button onclick="updateStockQty('${item.id}', -${step}, ${item.quantity || 0})" style="padding: 4px 10px; background: #e0e5e0; color: #333; font-size: 14px; border-radius: 4px; border:none; cursor:pointer;">-${step}</button>
-                        <span style="font-size: 16px; font-weight: bold; min-width: 55px; text-align: center;">${item.quantity || 0}${unitLabel}</span>
-                        <button onclick="updateStockQty('${item.id}', ${step}, ${item.quantity || 0})" style="padding: 4px 10px; background: #e0e5e0; color: #333; font-size: 14px; border-radius: 4px; border:none; cursor:pointer;">+${step}</button>
+                        <button onclick="updateStockQty('${escapeInvHTML(item.id)}', -${step}, ${item.quantity || 0})" style="padding: 4px 10px; background: #e0e5e0; color: #333; font-size: 14px; border-radius: 4px; border:none; cursor:pointer;">-${step}</button>
+                        <span style="font-size: 16px; font-weight: bold; min-width: 55px; text-align: center;">${item.quantity || 0}${escapeInvHTML(unitLabel)}</span>
+                        <button onclick="updateStockQty('${escapeInvHTML(item.id)}', ${step}, ${item.quantity || 0})" style="padding: 4px 10px; background: #e0e5e0; color: #333; font-size: 14px; border-radius: 4px; border:none; cursor:pointer;">+${step}</button>
                     </div>
                 </td>
-                <td>₱${(item.cost||0).toFixed(4)}/${unitLabel || 'unit'}</td>
+                <td>₱${(item.cost||0).toFixed(4)}/${escapeInvHTML(unitLabel) || 'unit'}</td>
                 <td>${expiryHTML}</td>
                 <td>${statusBadge}</td>
-                <td class="no-print"><button class="delete-btn" style="background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; border-radius:4px; cursor:pointer;" onclick="deleteItem('${item.id}')">✕</button></td>
+                <td class="no-print"><button class="delete-btn" style="background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; border-radius:4px; cursor:pointer;" onclick="deleteItem('${escapeInvHTML(item.id)}')">✕</button></td>
             </tr>
         `;
     });
@@ -147,7 +147,7 @@ function renderReportPage(page) {
 
         reportList.innerHTML += `
             <tr>
-                <td><strong>${item.name || 'Unnamed'}</strong></td>
+                <td><strong>${escapeInvHTML(item.name || 'Unnamed')}</strong></td>
                 <td>${startQty}</td>
                 <td>${item.quantity || 0}</td>
                 <td style="color:${changeColor}; font-weight:bold;">${formattedChange}</td>
@@ -548,10 +548,10 @@ function renderAssetsTable() {
                 <td style="padding: 10px;"><span style="background: ${bgStatus}; color: ${statusColor}; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold;">${escapeInvHTML(status)}</span></td>
                 <td style="padding: 10px; color: #666;">${escapeInvHTML(data.purchaseDate || "-")}</td>
                 <td class="no-print" style="padding: 10px; white-space: nowrap;">
-                    <button onclick="updateAssetQty('${data.id}', ${qty}, 1)" style="background: #557a46; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: bold;">+1</button>
-                    <button onclick="updateAssetQty('${data.id}', ${qty}, -1)" style="background: #d4a373; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 2px;">-1</button>
-                    <button onclick="editAsset('${data.id}')" style="background: transparent; color: #4a6fa5; border: 1px solid #4a6fa5; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-left: 5px; font-size: 11px; font-weight: bold;">Edit</button>
-                    <button onclick="deleteAsset('${data.id}')" style="background: transparent; color: #bd4b4b; border: 1px solid #bd4b4b; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-left: 4px; font-size: 11px;">Remove</button>
+                    <button onclick="updateAssetQty('${escapeInvHTML(data.id)}', ${qty}, 1)" style="background: #557a46; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: bold;">+1</button>
+                    <button onclick="updateAssetQty('${escapeInvHTML(data.id)}', ${qty}, -1)" style="background: #d4a373; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 2px;">-1</button>
+                    <button onclick="editAsset('${escapeInvHTML(data.id)}')" style="background: transparent; color: #4a6fa5; border: 1px solid #4a6fa5; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-left: 5px; font-size: 11px; font-weight: bold;">Edit</button>
+                    <button onclick="deleteAsset('${escapeInvHTML(data.id)}')" style="background: transparent; color: #bd4b4b; border: 1px solid #bd4b4b; padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-left: 4px; font-size: 11px;">Remove</button>
                 </td>
             </tr>
         `;
