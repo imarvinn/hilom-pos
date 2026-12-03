@@ -67,12 +67,12 @@ function loadRoomRack() {
                 <div style="border: 2px solid ${borderColor}; background: ${bgColor}; border-radius: 8px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between; min-height: 160px;">
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: bold; font-size: 18px; color: #2b4227;">Room ${room.roomNumber}</span>
-                            <span style="font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 12px; background:${borderColor}; color:white;">${room.status}</span>
+                            <span style="font-weight: bold; font-size: 18px; color: #2b4227;">Room ${escapeRoomHTML(room.roomNumber)}</span>
+                            <span style="font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 12px; background:${borderColor}; color:white;">${escapeRoomHTML(room.status)}</span>
                         </div>
-                        <div style="font-size: 12px; color: #666; margin-top: 5px;">${room.roomType}</div>
+                        <div style="font-size: 12px; color: #666; margin-top: 5px;">${escapeRoomHTML(room.roomType)}</div>
                         <div style="font-size: 14px; font-weight: bold; color: #557a46; margin-top: 5px;">₱${room.dailyRate.toFixed(2)} / night</div>
-                        ${room.currentGuestName ? `<div style="font-size: 12px; font-weight: bold; color: #333; margin-top: 8px;">👤 ${room.currentGuestName}</div>` : ''}
+                        ${room.currentGuestName ? `<div style="font-size: 12px; font-weight: bold; color: #333; margin-top: 8px;">👤 ${escapeRoomHTML(room.currentGuestName)}</div>` : ''}
                     </div>
                     
                     <div style="margin-top: 15px;">
@@ -121,8 +121,8 @@ async function checkInRoom(clickedRoomId, roomRate, roomType) {
             const isClicked = room.id === clickedRoomId;
             checklistContainer.innerHTML += `
                 <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; padding: 6px; background: #f9f9f9; border-radius: 4px; border: 1px solid #eee;">
-                    <input type="checkbox" class="walkin-room-checkbox" value="${room.id}" data-rate="${room.dailyRate}" data-type="${room.roomType}" ${isClicked ? "checked" : ""}>
-                    <strong>Room ${room.id}</strong> <span style="color:#666; font-size:12px;">(₱${room.dailyRate})</span>
+                    <input type="checkbox" class="walkin-room-checkbox" value="${escapeRoomHTML(room.id)}" data-rate="${room.dailyRate}" data-type="${escapeRoomHTML(room.roomType)}" ${isClicked ? "checked" : ""}>
+                    <strong>Room ${escapeRoomHTML(room.id)}</strong> <span style="color:#666; font-size:12px;">(₱${room.dailyRate})</span>
                 </label>
             `;
         });
@@ -376,8 +376,8 @@ async function openAdvanceBookingModal(clickedRoomId, rate, type) {
             
             checklistContainer.innerHTML += `
                 <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; padding: 6px; background: #f9f9f9; border-radius: 4px; border: 1px solid #eee;">
-                    <input type="checkbox" class="adv-room-checkbox" value="${doc.id}" data-type="${room.roomType}" ${isClicked ? "checked" : ""}>
-                    <strong>Room ${doc.id}</strong> <span style="color:#666; font-size:12px;">(${room.roomType})</span>
+                    <input type="checkbox" class="adv-room-checkbox" value="${escapeRoomHTML(doc.id)}" data-type="${escapeRoomHTML(room.roomType)}" ${isClicked ? "checked" : ""}>
+                    <strong>Room ${escapeRoomHTML(doc.id)}</strong> <span style="color:#666; font-size:12px;">(${escapeRoomHTML(room.roomType)})</span>
                 </label>
             `;
         });
@@ -479,13 +479,13 @@ async function openFolioModal(roomId, folioId) {
         const checkOutStr = activeFolioData.expectedCheckOut ? new Date(activeFolioData.expectedCheckOut).toLocaleString('en-US', dateOptions) : 'TBD';
         
         let inclusionsText = activeFolioData.inclusions && activeFolioData.inclusions !== "None" 
-            ? `<br><span style="color:#557a46;"><strong>Inclusions:</strong> ${activeFolioData.inclusions}</span>` 
+            ? `<br><span style="color:#557a46;"><strong>Inclusions:</strong> ${escapeRoomHTML(activeFolioData.inclusions)}</span>` 
             : "";
 
         document.getElementById("folioHeader").innerHTML = `
             <div style="display: flex; justify-content: space-between;">
-                <div><strong>Guest:</strong> ${activeFolioData.guestName}</div>
-                <div><strong>Room:</strong> ${activeFolioData.roomId}</div>
+                <div><strong>Guest:</strong> ${escapeRoomHTML(activeFolioData.guestName)}</div>
+                <div><strong>Room:</strong> ${escapeRoomHTML(activeFolioData.roomId)}</div>
             </div>
             <div style="font-size: 12px; color: #555; margin-top: 5px; border-top: 1px dashed #ccc; padding-top: 5px;">
                 <strong>In:</strong> ${checkInStr} &nbsp;|&nbsp; <strong>Out:</strong> ${checkOutStr}
@@ -495,7 +495,7 @@ async function openFolioModal(roomId, folioId) {
 
         let breakdownHTML = `
             <div style="display:flex; justify-content:space-between; margin-bottom: 6px;">
-                <span>Room ${activeFolioData.roomId} (${activeFolioData.nights} night/s):</span>
+                <span>Room ${escapeRoomHTML(activeFolioData.roomId)} (${activeFolioData.nights} night/s):</span>
                 <span>₱${activeFolioData.roomChargesTotal.toFixed(2)}</span>
             </div>
         `;
@@ -503,7 +503,7 @@ async function openFolioModal(roomId, folioId) {
         if (activeFolioData.posOrders && activeFolioData.posOrders.length > 0) {
             breakdownHTML += `<div style="border-top: 1px dashed #ccc; margin: 8px 0; padding-top: 6px; font-weight:bold;">Additional Charges:</div>`;
             activeFolioData.posOrders.forEach(order => {
-                let displayLabel = order.itemsSummary.replace("Front Desk: ", "");
+                let displayLabel = escapeRoomHTML(order.itemsSummary.replace("Front Desk: ", ""));
                 breakdownHTML += `
                     <div style="display:flex; justify-content:space-between; color:#555; margin-bottom: 4px; font-size:12px;">
                         <span>${displayLabel}</span>
@@ -568,6 +568,9 @@ function printFolioInvoice() {
                 mainLabel = order.itemsSummary.replace("Front Desk: ", "");
                 subLabel = "Additional Folio Charge"; 
             }
+
+            mainLabel = escapeRoomHTML(mainLabel);
+            subLabel = escapeRoomHTML(subLabel);
 
             posOrdersHTML += `
                 <tr>
