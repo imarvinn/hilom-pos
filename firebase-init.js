@@ -23,7 +23,7 @@ if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
 const db = firebase.firestore();
-const storage = firebase.storage();
+const storage = typeof firebase.storage === "function" ? firebase.storage() : null;
 // Enable Firebase Offline Persistence (Local Caching)
 db.enablePersistence({ synchronizeTabs: true })
   .catch((err) => {
@@ -34,6 +34,7 @@ db.enablePersistence({ synchronizeTabs: true })
       }
   });
 const auth = firebase.auth();
+
 
 // GLOBAL VARIABLES
 let dynamicMenuRecipes = {}; 
