@@ -1690,92 +1690,71 @@ function resetMenuForm() {
 }
 
 async function saveMenuItem() {
-    const rawName = document.getElementById("newMenuName").value.trim();
-    const name = typeof sanitizeHTML === "function" ? sanitizeHTML(rawName) : rawName.replace(/[<>]/g, "");
-    const price = parseFloat(document.getElementById("menuPrice").value);
-    const category = document.getElementById("menuCategory").value || "Meals";
+    const nameEl = document.getElementById("newMenuName");
+    const priceEl = document.getElementById("menuPrice");
+    const catEl = document.getElementById("menuCategory");
     const availCheck = document.getElementById("menuAvailableCheck");
-    const available = availCheck ? availCheck.checked : true;
-
-    if (!name) return showToast("Menu Name is required.");
-    if (isNaN(price) || price < 0) return showToast("Please enter a valid selling price.");
-
-    let recipe = [];
-    document.querySelectorAll("#ingredientInputs .ingredient-row").forEach((row) => {
-        const n = (row.querySelector(".ing-name")?.value || "").trim();
-        const q = parseFloat(row.querySelector(".ing-qty")?.value);
-        if (n && !isNaN(q) && q > 0) {
-            recipe.push({ name: n, deduct: q });
-        }
-    });
-
-    // --- PUT THE UPLOAD & SAVE BLOCK RIGHT HERE ---
-    const menuCollection = db.collection("menu");
-    const docRef = (typeof editingMenuId !== "undefined" && editingMenuId)
-        ? menuCollection.doc(editingMenuId)
-        : menuCollection.doc();
-    const oldItem = editingMenuId ? (dynamicMenuDocs[editingMenuId] || {}) : {};
-
     const fileInput = document.getElementById("menuItemImageFile");
-    const selectedFile = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
 
-    let photoData = {};
+    const name = nameEl ? nameEl.value.trim() : "";
+    const price = priceEl ? parseFloat(priceEl.value) : NaN;
+    const category = catEl ? catEl.value : "Meals";
+    const available = availCheck ? Boolean(availCheck.checked) : true;
+
+    if (!name) {
+        return showToast("Please enter a menu item name.");
+    }
+    if (isNaN(price) || price < 0) {
+        return showToast("Please enter a valid price.");
+    }
+
+    const recipe = typeof collectRecipeFromModal === "function" ? collectRecipeFromModal() : [];
+    const existingDoc = editingMenuId && dynamicMenuDocs ? dynamicMenuDocs[editingMenuId] : null;
+
+    let imageUrl = existingDoc && existingDoc.imageUrl ? existingDoc.imageUrl : "";
+
+    const selectedFile = fileInput && fileInput.files ? fileInput.files[0] : null;
     if (selectedFile) {
-        if (typeof storage === "undefined" || !storage) {
-            return showToast("Firebase Storage is not initialized.");
+        try {
+            const compressed = pendingMenuImageDataUrl || await compressImageToDataURL(selectedFile, 600, 0.7);
+            if (compressed.length > 750000) {
+                return showToast("Photo is still too large after compression. Pick a smaller image.");
+            }
+            imageUrl = compressed;
+        } catch (err) {
+            console.error("Image compression failed:", err);
+            return showToast("Could not process photo. Try another image.");
         }
-        const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const imagePath = `menu-images/${docRef.id}-${Date.now()}-${safeName}`;
-        const fileRef = storage.ref(imagePath);
-
-        await fileRef.put(selectedFile, {
-            contentType: selectedFile.type || "image/jpeg"
-        });
-        photoData = {
-            imageUrl: await fileRef.getDownloadURL(),
-            imagePath
-        };
+    } else if (clearExistingMenuImage) {
+        imageUrl = "";
     }
 
     const payload = {
         name,
         price,
         category,
-        recipe,
         available,
-        ...photoData
+        recipe,
+        imageUrl,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
 
     try {
         if (editingMenuId) {
-            payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-            await docRef.set(payload, { merge: true });
-
-            if (typeof window.recordAuditEvent === "function") {
-                window.recordAuditEvent({
-                    category: "SECURITY",
-                    action: "EDIT_MENU",
-                    tableNo: "Menu Builder",
-                    amount: price,
-                    details: `Updated menu "${name}" (${category}): ₱${(Number(oldItem.price) || 0).toFixed(2)} → ₱${price.toFixed(2)}, ${recipe.length} ingredient(s), Status: ${available ? "Available" : "Sold Out"}.`
-                });
-            }
-            showToast(`"${name}" updated!`);
+            await db.collection("menu").doc(editingMenuId).update(payload);
+            showToast("Menu item updated.");
         } else {
-            payload.timestamp = firebase.firestore.FieldValue.serverTimestamp();
-            await docRef.set(payload, { merge: true });
-            showToast(`"${name}" added to menu!`);
+            payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+            await db.collection("menu").add(payload);
+            showToast("Menu item saved.");
         }
 
-        if (typeof resetMenuImageInput === "function") {
-            resetMenuImageInput("");
-        } else if (fileInput) {
-            fileInput.value = "";
-        }
-        closeMenuModal();
+        const modal = document.getElementById("menuItemModal");
+        if (modal) modal.classList.add("hidden");
+        if (typeof resetMenuForm === "function") resetMenuForm();
     } catch (err) {
         console.error("Error saving menu item:", err);
-        showToast("Failed to save menu item.");
+        showToast("Failed to save menu item to Firestore.");
     }
 }
 
@@ -2365,17 +2344,139 @@ function previewMenuModalImage(input) {
     reader.readAsDataURL(file);
 }
 
-function resetMenuImageInput(existingUrl = "") {
-    const fileInput = document.getElementById("menuItemImageFile");
-    const preview = document.getElementById("menuModalImagePreview");
-    if (fileInput) fileInput.value = "";
-    if (preview) {
-        if (existingUrl) {
-            preview.src = existingUrl;
-            preview.style.display = "block";
+
+function compressImageToDataURL(file, maxSize = 600, quality = 0.7) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Failed to read image file."));
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("Invalid image file."));
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > maxSize || height > maxSize) {
+                    if (width >= height) {
+                        height = Math.round((height * maxSize) / width);
+                        width = maxSize;
+                    } else {
+                        width = Math.round((width * maxSize) / height);
+                        height = maxSize;
+                    }
+                }
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, width, height);
+                resolve(canvas.toDataURL("image/jpeg", quality));
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+let pendingMenuImageDataUrl = "";
+let clearExistingMenuImage = false;
+
+function compressImageToDataURL(file, maxSize = 600, quality = 0.7) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("Invalid image file."));
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > maxSize || height > maxSize) {
+                    if (width >= height) {
+                        height = Math.round((height * maxSize) / width);
+                        width = maxSize;
+                    } else {
+                        width = Math.round((width * maxSize) / height);
+                        height = maxSize;
+                    }
+                }
+
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, width, height);
+
+                resolve(canvas.toDataURL("image/jpeg", quality));
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function setMenuImagePreview(src) {
+    const previewEl = document.getElementById("menuModalImagePreview");
+    const removeBtn = document.getElementById("removeMenuImageBtn");
+
+    if (previewEl) {
+        if (src) {
+            previewEl.src = src;
+            previewEl.style.display = "block";
         } else {
-            preview.src = "";
-            preview.style.display = "none";
+            previewEl.removeAttribute("src");
+            previewEl.style.display = "none";
         }
     }
+
+    if (removeBtn) {
+        removeBtn.style.display = src ? "inline-block" : "none";
+    }
 }
+
+function resetMenuImageInput(existingImageUrl = "") {
+    const fileInput = document.getElementById("menuItemImageFile");
+    if (fileInput) fileInput.value = "";
+
+    pendingMenuImageDataUrl = "";
+    clearExistingMenuImage = false;
+    setMenuImagePreview(existingImageUrl || "");
+}
+
+function removeMenuImage() {
+    const fileInput = document.getElementById("menuItemImageFile");
+    if (fileInput) fileInput.value = "";
+
+    pendingMenuImageDataUrl = "";
+    clearExistingMenuImage = true;
+    setMenuImagePreview("");
+}
+document.addEventListener("change", async (event) => {
+    if (!event.target || event.target.id !== "menuItemImageFile") return;
+
+    const file = event.target.files && event.target.files[0];
+    const previewEl = document.getElementById("menuModalImagePreview");
+
+    if (!file) {
+        pendingMenuImageDataUrl = "";
+        return;
+    }
+
+    try {
+        const compressed = await compressImageToDataURL(file, 600, 0.7);
+        if (compressed.length > 750000) {
+            event.target.value = "";
+            pendingMenuImageDataUrl = "";
+            return showToast("Photo is still too large after compression. Pick a smaller image.");
+        }
+
+        pendingMenuImageDataUrl = compressed;
+        clearExistingMenuImage = false;
+
+        if (previewEl) {
+            previewEl.src = compressed;
+            previewEl.style.display = "block";
+        }
+    } catch (err) {
+        console.error("Image compression error:", err);
+        pendingMenuImageDataUrl = "";
+        showToast("Failed to process image.");
+    }
+});

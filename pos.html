@@ -959,7 +959,14 @@ body {
                         <input type="file" id="menuItemImageFile" accept="image/*" onchange="previewMenuModalImage(this)" style="flex: 1; min-width: 200px; margin: 0; padding: 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; box-sizing: border-box;">
                         <img id="menuModalImagePreview" src="" alt="Preview" style="display: none; width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid #c8dac8;">
                     </div>
+                    <div id="menuImagePreviewWrap" style="margin-top: 8px;">
+    <img id="menuModalImagePreview" alt="Menu preview" style="display: none; max-width: 160px; max-height: 110px; object-fit: cover; border-radius: 6px; margin-bottom: 6px;">
+    <button type="button" id="removeMenuImageBtn" onclick="removeMenuImage()" style="display: none; background: #bd4b4b; color: #fff; border: none; border-radius: 5px; padding: 4px 10px; font-size: 12px; cursor: pointer;">
+        Remove Photo
+    </button>
+</div>
                 </div>
+
 
                 <div style="grid-column: 1 / -1;">
                     <label style="display: flex; align-items: center; gap: 8px; background: #f4f6f4; border: 1px solid #d5e2d5; padding: 9px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; color: #2b4227; cursor: pointer;">
