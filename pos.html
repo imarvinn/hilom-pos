@@ -954,12 +954,22 @@ body {
                 </div>
 
                 <div style="grid-column: 1 / -1;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px;">Menu Item Photo (Optional)</label>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <input type="file" id="menuItemImageFile" accept="image/*" onchange="previewMenuModalImage(this)" style="flex: 1; min-width: 200px; margin: 0; padding: 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; box-sizing: border-box;">
+                        <img id="menuModalImagePreview" src="" alt="Preview" style="display: none; width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid #c8dac8;">
+                    </div>
+                </div>
+
+                <div style="grid-column: 1 / -1;">
                     <label style="display: flex; align-items: center; gap: 8px; background: #f4f6f4; border: 1px solid #d5e2d5; padding: 9px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; color: #2b4227; cursor: pointer;">
                         <input type="checkbox" id="menuAvailableCheck" checked style="width: 17px; height: 17px; margin: 0;">
-                        Available on Cashier POS (uncheck to mark Sold Out / 86)
+                        Available on Cashier POS (uncheck to mark Sold Out)
                     </label>
                 </div>
             </div>
+
+
 
             <!-- RECIPE INGREDIENTS SECTION -->
             <div style="margin-top: 16px; border-top: 1px dashed #ccc; padding-top: 14px;">
@@ -1611,10 +1621,11 @@ body {
         </div>
     </div>
 
-    <!-- Firebase SDKs -->
+   <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-storage-compat.js"></script>
 
     <!-- Modular Files -->
     <script src="firebase-init.js"></script>

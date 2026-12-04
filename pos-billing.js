@@ -1242,18 +1242,28 @@ function renderPosMenuGrid() {
 
         items.forEach((item) => {
             const encodedName = encodeURIComponent(item.name || "");
+            const safeName = escapeMenuHTML(item.name);
             const priceVal = Number(item.price) || 0;
             const stockStatus = getItemIngredientStockStatus(item.recipe);
+            const safeImgUrl = item.imageUrl ? encodeURI(item.imageUrl) : "";
 
             if (!item.available) {
+                const soldOutThumbHTML = safeImgUrl
+                    ? `<img src="${safeImgUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" style="width: 100%; height: 68px; object-fit: cover; border-radius: 6px; margin-bottom: 6px; display: block; filter: grayscale(100%);">`
+                    : "";
+
                 catHTML += `
                     <div class="menu-item-container">
                         <button class="order-btn" onclick="showToast(decodeURIComponent('${encodedName}') + ' is currently Sold Out (86).')" style="background: #b0b7b0; opacity: 0.65; cursor: not-allowed; box-shadow: none;">
-                            <span style="text-decoration: line-through;">${escapeMenuHTML(item.name)}</span><br>
+                            ${soldOutThumbHTML}<span style="text-decoration: line-through;">${safeName}</span><br>
                             <small style="background: #bd4b4b; color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; display: inline-block; margin-top: 4px;">SOLD OUT</small>
                         </button>
                     </div>`;
             } else {
+                const thumbHTML = safeImgUrl
+                    ? `<img src="${safeImgUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" style="width: 100%; height: 74px; object-fit: cover; border-radius: 6px; margin-bottom: 6px; display: block;">`
+                    : "";
+
                 let stockBadge = "";
                 if (stockStatus === "OUT") {
                     stockBadge = `<br><small style="background: rgba(189,75,75,0.92); color: white; padding: 1px 6px; border-radius: 4px; font-size: 10px; display: inline-block; margin-top: 4px;">⚠️ No Stock</small>`;
@@ -1264,7 +1274,7 @@ function renderPosMenuGrid() {
                 catHTML += `
                     <div class="menu-item-container">
                         <button class="order-btn" onclick="addToCart(decodeURIComponent('${encodedName}'), ${priceVal})" style="background: ${theme.bg};">
-                            ${escapeMenuHTML(item.name)}<br><small>₱${priceVal.toFixed(2)}</small>${stockBadge}
+                            ${thumbHTML}${safeName}<br><small>₱${priceVal.toFixed(2)}</small>${stockBadge}
                         </button>
                         <div class="menu-actions no-print">
                             <button class="action-circle" style="background:#d4a373;" onclick="editMenuItem('${item.id}')">✎</button>
@@ -1410,9 +1420,11 @@ function renderAdminMenuBoard() {
 
         items.forEach((item) => {
             const isAvail = item.available !== false;
+            const safeName = escapeMenuHTML(item.name);
             const price = Number(item.price) || 0;
             const recipe = Array.isArray(item.recipe) ? item.recipe : [];
             const { cost, missing } = computeRecipeCost(recipe);
+            const safeImgUrl = item.imageUrl ? encodeURI(item.imageUrl) : "";
 
             let metaBadgeHTML = "";
             if (recipe.length === 0) {
@@ -1435,6 +1447,12 @@ function renderAdminMenuBoard() {
             const toggleBorder = isAvail ? "#c8e6c9" : "#f5c6cb";
             const toggleLabel = isAvail ? "🟢 Available" : "🔴 Sold Out (86)";
 
+            const adminImgHTML = safeImgUrl
+                ? `<div style="padding: 8px 12px 0 12px;">
+                       <img src="${safeImgUrl}" alt="${safeName}" loading="lazy" onerror="this.parentElement.style.display='none'" style="width: 100%; height: 110px; object-fit: cover; border-radius: 8px; display: block; ${isAvail ? "" : "filter: grayscale(100%); opacity: 0.75;"}">
+                   </div>`
+                : "";
+
             catHTML += `
                 <div style="background: ${cardBg}; border: 1.5px solid ${cardBorder}; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
                     <div style="padding: 10px 12px 0 12px; display: flex; justify-content: flex-end;">
@@ -1442,8 +1460,9 @@ function renderAdminMenuBoard() {
                             ${toggleLabel}
                         </button>
                     </div>
+                    ${adminImgHTML}
                     <div style="padding: 10px 14px 14px 14px; text-align: center; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;">
-                        <div style="font-weight: 700; color: ${isAvail ? "#222" : "#888"}; text-decoration: ${isAvail ? "none" : "line-through"}; margin-bottom: 4px; font-size: 15px; line-height: 1.3;">${escapeMenuHTML(item.name)}</div>
+                        <div style="font-weight: 700; color: ${isAvail ? "#222" : "#888"}; text-decoration: ${isAvail ? "none" : "line-through"}; margin-bottom: 4px; font-size: 15px; line-height: 1.3;">${safeName}</div>
                         <div style="color: #557a46; font-size: 16px; font-weight: bold;">₱${price.toFixed(2)}</div>
                         ${metaBadgeHTML}
                     </div>
@@ -1588,6 +1607,10 @@ function editMenuItem(id) {
     document.getElementById("newMenuName").value = docData.name || "";
     document.getElementById("menuPrice").value = docData.price ?? 0;
 
+    if (typeof resetMenuImageInput === "function") {
+        resetMenuImageInput(docData.imageUrl || "");
+    }
+
     const catSelect = document.getElementById("menuCategory");
     if (catSelect) {
         const hasCat = Array.from(catSelect.options).some((o) => o.value === docData.category);
@@ -1631,6 +1654,30 @@ function resetMenuForm() {
     if (nameEl) nameEl.value = "";
     if (priceEl) priceEl.value = "";
     if (availCheck) availCheck.checked = true;
+    if (typeof resetMenuImageInput === "function") {
+        resetMenuImageInput("");
+    }
+    if (container) {
+        container.innerHTML = "";
+        addIngredientRow();
+    }
+    if (saveBtn) {
+        saveBtn.innerText = "💾 Save Menu Item";
+        saveBtn.style.backgroundColor = "";
+    }
+    calculateMenuMargin();
+}
+function resetMenuForm() {
+    editingMenuId = null;
+    const nameEl = document.getElementById("newMenuName");
+    const priceEl = document.getElementById("menuPrice");
+    const availCheck = document.getElementById("menuAvailableCheck");
+    const container = document.getElementById("ingredientInputs");
+    const saveBtn = document.getElementById("saveMenuBtn");
+
+    if (nameEl) nameEl.value = "";
+    if (priceEl) priceEl.value = "";
+    if (availCheck) availCheck.checked = true;
     if (container) {
         container.innerHTML = "";
         addIngredientRow();
@@ -1662,13 +1709,47 @@ async function saveMenuItem() {
         }
     });
 
-    const payload = { name, price, category, recipe, available };
+    // --- PUT THE UPLOAD & SAVE BLOCK RIGHT HERE ---
+    const menuCollection = db.collection("menu");
+    const docRef = (typeof editingMenuId !== "undefined" && editingMenuId)
+        ? menuCollection.doc(editingMenuId)
+        : menuCollection.doc();
+    const oldItem = editingMenuId ? (dynamicMenuDocs[editingMenuId] || {}) : {};
+
+    const fileInput = document.getElementById("menuItemImageFile");
+    const selectedFile = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+
+    let photoData = {};
+    if (selectedFile) {
+        if (typeof storage === "undefined" || !storage) {
+            return showToast("Firebase Storage is not initialized.");
+        }
+        const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const imagePath = `menu-images/${docRef.id}-${Date.now()}-${safeName}`;
+        const fileRef = storage.ref(imagePath);
+
+        await fileRef.put(selectedFile, {
+            contentType: selectedFile.type || "image/jpeg"
+        });
+        photoData = {
+            imageUrl: await fileRef.getDownloadURL(),
+            imagePath
+        };
+    }
+
+    const payload = {
+        name,
+        price,
+        category,
+        recipe,
+        available,
+        ...photoData
+    };
 
     try {
         if (editingMenuId) {
-            const oldItem = dynamicMenuDocs[editingMenuId] || {};
             payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-            await db.collection("menu").doc(editingMenuId).update(payload);
+            await docRef.set(payload, { merge: true });
 
             if (typeof window.recordAuditEvent === "function") {
                 window.recordAuditEvent({
@@ -1682,8 +1763,14 @@ async function saveMenuItem() {
             showToast(`"${name}" updated!`);
         } else {
             payload.timestamp = firebase.firestore.FieldValue.serverTimestamp();
-            await db.collection("menu").add(payload);
+            await docRef.set(payload, { merge: true });
             showToast(`"${name}" added to menu!`);
+        }
+
+        if (typeof resetMenuImageInput === "function") {
+            resetMenuImageInput("");
+        } else if (fileInput) {
+            fileInput.value = "";
         }
         closeMenuModal();
     } catch (err) {
@@ -2260,3 +2347,35 @@ document.querySelectorAll('.sidebar .nav-btn').forEach(btn => {
         }
     });
 });
+
+function previewMenuModalImage(input) {
+    const preview = document.getElementById("menuModalImagePreview");
+    if (!preview) return;
+    const file = input && input.files && input.files[0];
+    if (!file) {
+        preview.src = "";
+        preview.style.display = "none";
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        preview.src = e.target.result;
+        preview.style.display = "block";
+    };
+    reader.readAsDataURL(file);
+}
+
+function resetMenuImageInput(existingUrl = "") {
+    const fileInput = document.getElementById("menuItemImageFile");
+    const preview = document.getElementById("menuModalImagePreview");
+    if (fileInput) fileInput.value = "";
+    if (preview) {
+        if (existingUrl) {
+            preview.src = existingUrl;
+            preview.style.display = "block";
+        } else {
+            preview.src = "";
+            preview.style.display = "none";
+        }
+    }
+}
