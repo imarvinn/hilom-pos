@@ -135,6 +135,48 @@ button:active { transform: scale(0.95); }
 .order-btn:hover { opacity: 0.9; transform: translateY(-2px); box-shadow: 0 6px 15px rgba(74, 104, 57, 0.4); }
 
 .menu-actions { position: absolute; top: -10px; right: -10px; display: flex; gap: 5px; }
+
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+.menu-item-container { position: relative; display: flex; flex-direction: column; }
+
+.menu-card-media {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #f3f4f6;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+}
+
+.menu-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.menu-card-fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+}
+
+.menu-card-fallback.is-hidden {
+  display: none;
+}
+
+/* Themed Menu Buttons */
+.order-btn { 
+    background: linear-gradient(135deg, #6c8a58, #4a6839); 
+    color: white; 
+    font-size: 14px; 
+    padding: 15px 10px; 
+    border-radius: 8px; 
+    flex-grow: 1; 
+    box-shadow: 0 4px 10px rgba(74, 104, 57, 0.2);
+}
 .action-circle { border-radius: 50%; width: 28px; height: 28px; padding: 0; font-size: 12px; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);}
 
 table { width: 100%; border-collapse: collapse; margin-top: 15px; }
