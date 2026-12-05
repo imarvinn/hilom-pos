@@ -26,60 +26,6 @@ function showDigitalReceipt(sourceAreaId) {
     }
 }
 
-async function signWithBackend(toSign) {
-    const res = await fetch("/api/qz/sign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: toSign })
-    });
-    if (!res.ok) {
-        throw new Error("Signature request failed with status " + res.status);
-    }
-    const payload = await res.json();
-    if (!payload.signature) {
-        throw new Error("Signature endpoint returned an empty signature.");
-    }
-    return payload.signature;
-}
-
-function configureQzSecurity(certPath = "/certs/digital-certificate.txt") {
-    if (!window.qz || !qz.security) {
-        throw new Error("QZ Tray library is not loaded.");
-    }
-
-    qz.security.setCertificatePromise(function (resolve, reject) {
-        fetch(certPath, { cache: "no-store" })
-            .then((response) => {
-                if (!response.ok) {
-                    throw new Error("Could not load certificate (" + response.status + ")");
-                }
-                return response.text();
-            })
-            .then((certText) => resolve(certText.trim()))
-            .catch(reject);
-    });
-
-    qz.security.setSignatureAlgorithm("SHA512");
-
-    qz.security.setSignaturePromise(function (toSign) {
-        return function (resolve, reject) {
-            signWithBackend(toSign)
-                .then(resolve)
-                .catch(reject);
-        };
-    });
-}
-
-async function initQzAndConnect() {
-    if (!window.qz || !qz.websocket) {
-        throw new Error("qz-tray.js is missing.");
-    }
-    configureQzSecurity("/certs/digital-certificate.txt");
-    if (!qz.websocket.isActive()) {
-        await qz.websocket.connect();
-    }
-}
-
 // --- DUAL-PRINTER ROUTING ENGINE (FRONT DESK vs. KITCHEN) ---
 const FRONT_DESK_PRINTER_NAME = "FrontDesk_Printer";
 const KITCHEN_PRINTER_NAME    = "Kitchen_Printer";
@@ -106,7 +52,9 @@ async function triggerPhysicalPrint() {
     // 2. WINDOWS PC WITH QZ TRAY: Automatic Silent Dual-Printer Routing
     if (typeof qz !== "undefined") {
         try {
-            await initQzAndConnect();
+            if (!qz.websocket.isActive()) {
+                await qz.websocket.connect();
+            }
             const printer = await qz.printers.find(targetPrinterName);
             const config = qz.configs.create(printer, {
                 margins: { top: 0, right: 0, bottom: 0, left: 0 }
@@ -1720,6 +1668,7 @@ function resetMenuForm() {
     calculateMenuMargin();
 }
 
+
 async function saveMenuItem() {
     const nameEl = document.getElementById("newMenuName");
     const priceEl = document.getElementById("menuPrice");
@@ -2374,6 +2323,7 @@ function previewMenuModalImage(input) {
     };
     reader.readAsDataURL(file);
 }
+
 
 
 let pendingMenuImageDataUrl = "";
