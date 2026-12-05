@@ -13,17 +13,26 @@ window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATIO
             body: JSON.stringify({ pin: String(pin || "").trim(), context })
         });
 
-        const contentType = res.headers.get("content-type") || "";
-        const data = contentType.includes("application/json") ? await res.json() : null;
+        const rawText = await res.text();
+        let data = null;
+        try {
+            data = rawText ? JSON.parse(rawText) : null;
+        } catch (_) {
+            data = null;
+        }
 
         if (!res.ok) {
             return {
                 valid: false,
-                error: (data && data.error) || `PIN server error (${res.status}).`
+                error: (data && data.error) || rawText.slice(0, 120) || `PIN server error (${res.status}).`
             };
         }
 
-        return data || { valid: false, error: "Invalid server response." };
+        if (!data || typeof data !== "object") {
+            return { valid: false, error: "Invalid JSON response from PIN server." };
+        }
+
+        return data;
     } catch (err) {
         console.error("PIN verification request failed:", err);
         return { valid: false, error: "Unable to reach authorization server." };
@@ -36,6 +45,11 @@ export default async function handler(req, res) {
     }
 
     try {
+        const authHeader = req.headers.authorization || "";
+        if (!authHeader.startsWith("Bearer ")) {
+            return res.status(401).json({ valid: false, error: "Missing auth token." });
+        }
+
         const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
         const pin = String(body.pin || "").trim();
 
@@ -43,10 +57,9 @@ export default async function handler(req, res) {
             return res.status(400).json({ valid: false, error: "PIN must be 4 digits." });
         }
 
-        // Replace this check with your actual PIN verification logic / env secret
         const expectedPin = process.env.MANAGER_PIN;
         if (!expectedPin) {
-            return res.status(500).json({ valid: false, error: "Server PIN configuration missing." });
+            return res.status(500).json({ valid: false, error: "MANAGER_PIN is not set in Vercel env vars." });
         }
 
         if (pin !== expectedPin) {
@@ -59,7 +72,7 @@ export default async function handler(req, res) {
             role: "Admin"
         });
     } catch (err) {
-        console.error("verify-pin error:", err);
-        return res.status(500).json({ valid: false, error: "Internal PIN verification error." });
+        console.error("Error in /api/verify-pin:", err);
+        return res.status(500).json({ valid: false, error: err.message || "Server error verifying PIN." });
     }
 }
