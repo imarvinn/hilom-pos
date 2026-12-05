@@ -1,5 +1,5 @@
 window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATION") {
-    const user = firebase.auth().currentUser;
+    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
     if (!user) return { valid: false, error: "Not signed in." };
 
     try {
@@ -12,7 +12,27 @@ window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATIO
             },
             body: JSON.stringify({ pin: String(pin || "").trim(), context })
         });
-        return await res.json();
+
+        const rawText = await res.text();
+        let data = null;
+        try {
+            data = rawText ? JSON.parse(rawText) : null;
+        } catch (_) {
+            data = null;
+        }
+
+        if (!res.ok) {
+            return {
+                valid: false,
+                error: (data && data.error) || rawText.slice(0, 120) || `PIN server error (${res.status}).`
+            };
+        }
+
+        if (!data || typeof data !== "object") {
+            return { valid: false, error: "Invalid JSON response from PIN server." };
+        }
+
+        return data;
     } catch (err) {
         console.error("PIN verification request failed:", err);
         return { valid: false, error: "Unable to reach authorization server." };
