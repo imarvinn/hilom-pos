@@ -1,5 +1,5 @@
 window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATION") {
-    const user = (typeof firebase !== "undefined" && firebase.auth) ? firebase.auth().currentUser : null;
+    const user = firebase.auth().currentUser;
     if (!user) return { valid: false, error: "Not signed in." };
 
     try {
@@ -12,27 +12,7 @@ window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATIO
             },
             body: JSON.stringify({ pin: String(pin || "").trim(), context })
         });
-
-        const rawText = await res.text();
-        let data = null;
-        try {
-            data = rawText ? JSON.parse(rawText) : null;
-        } catch (_) {
-            data = null;
-        }
-
-        if (!res.ok) {
-            return {
-                valid: false,
-                error: (data && data.error) || rawText.slice(0, 120) || `PIN server error (${res.status}).`
-            };
-        }
-
-        if (!data || typeof data !== "object") {
-            return { valid: false, error: "Invalid JSON response from PIN server." };
-        }
-
-        return data;
+        return await res.json();
     } catch (err) {
         console.error("PIN verification request failed:", err);
         return { valid: false, error: "Unable to reach authorization server." };
@@ -191,41 +171,32 @@ function closeChangePinModal() {
 }
 
 function saveNewPin() {
-    const newPinEl = document.getElementById("newAdminPin");
-    const confirmPinEl = document.getElementById("confirmAdminPin");
-    const newPin = newPinEl ? newPinEl.value.trim() : "";
-    const confirmPin = confirmPinEl ? confirmPinEl.value.trim() : "";
+    const newPin = document.getElementById('newAdminPin').value;
+    const confirmPin = document.getElementById('confirmAdminPin').value;
 
-    if (!/^\d{4}$/.test(newPin)) {
-        return showToast("PIN must be exactly 4 digits.");
-    }
-    if (newPin !== confirmPin) {
-        return showToast("PINs do not match.");
-    }
+    if (newPin.length !== 4 || isNaN(newPin)) return showToast("PIN must be exactly 4 numbers.");
+    if (newPin !== confirmPin) return showToast("PINs do not match.");
 
     db.collection("settings").doc("security").set({ adminPin: newPin }, { merge: true })
-        .then(() => {
-            window.ADMIN_PIN = newPin;
-            if (typeof ADMIN_PIN !== "undefined") {
-                ADMIN_PIN = newPin;
-            }
-            if (typeof window.recordAuditEvent === "function") {
-                window.recordAuditEvent({
-                    category: "SECURITY",
-                    action: "CHANGE_ADMIN_PIN",
-                    tableNo: "System Security",
-                    amount: 0,
-                    authorizedBy: window.lastPinAuthorizer || window.getAuditActor(),
-                    details: "Master/Admin security PIN was changed."
-                });
-            }
-            showToast("Admin PIN successfully updated!");
-            closeChangePinModal();
-        })
-        .catch((error) => {
-            console.error("Error updating PIN:", error);
-            showToast("Error updating PIN in Firebase.");
-        });
+    .then(() => {
+        ADMIN_PIN = newPin;
+        if (typeof window.recordAuditEvent === "function") {
+            window.recordAuditEvent({
+                category: "SECURITY",
+                action: "CHANGE_ADMIN_PIN",
+                tableNo: "System Security",
+                amount: 0,
+                authorizedBy: window.lastPinAuthorizer || window.getAuditActor(),
+                details: "Master/Admin security PIN was changed."
+            });
+        }
+        showToast("Admin PIN successfully updated!");
+        closeChangePinModal();
+    })
+    .catch((error) => {
+        showToast("Error updating PIN. Check console.");
+        console.error(error);
+    });
 }
 
 function login() {
