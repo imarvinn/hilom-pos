@@ -26,6 +26,60 @@ function showDigitalReceipt(sourceAreaId) {
     }
 }
 
+async function signWithBackend(toSign) {
+    const res = await fetch("/api/qz/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: toSign })
+    });
+    if (!res.ok) {
+        throw new Error("Signature request failed with status " + res.status);
+    }
+    const payload = await res.json();
+    if (!payload.signature) {
+        throw new Error("Signature endpoint returned an empty signature.");
+    }
+    return payload.signature;
+}
+
+function configureQzSecurity(certPath = "/certs/digital-certificate.txt") {
+    if (!window.qz || !qz.security) {
+        throw new Error("QZ Tray library is not loaded.");
+    }
+
+    qz.security.setCertificatePromise(function (resolve, reject) {
+        fetch(certPath, { cache: "no-store" })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("Could not load certificate (" + response.status + ")");
+                }
+                return response.text();
+            })
+            .then((certText) => resolve(certText.trim()))
+            .catch(reject);
+    });
+
+    qz.security.setSignatureAlgorithm("SHA512");
+
+    qz.security.setSignaturePromise(function (toSign) {
+        return function (resolve, reject) {
+            signWithBackend(toSign)
+                .then(resolve)
+                .catch(reject);
+        };
+    });
+}
+
+async function initQzAndConnect() {
+    if (!window.qz || !qz.websocket) {
+        throw new Error("qz-tray.js is missing.");
+    }
+    configureQzSecurity("/certs/digital-certificate.txt");
+    if (!qz.websocket.isActive()) {
+        await qz.websocket.connect();
+    }
+}
+
 // --- DUAL-PRINTER ROUTING ENGINE (FRONT DESK vs. KITCHEN) ---
 const FRONT_DESK_PRINTER_NAME = "FrontDesk_Printer";
 const KITCHEN_PRINTER_NAME    = "Kitchen_Printer";
@@ -52,9 +106,7 @@ async function triggerPhysicalPrint() {
     // 2. WINDOWS PC WITH QZ TRAY: Automatic Silent Dual-Printer Routing
     if (typeof qz !== "undefined") {
         try {
-            if (!qz.websocket.isActive()) {
-                await qz.websocket.connect();
-            }
+            await initQzAndConnect();
             const printer = await qz.printers.find(targetPrinterName);
             const config = qz.configs.create(printer, {
                 margins: { top: 0, right: 0, bottom: 0, left: 0 }
@@ -1667,27 +1719,6 @@ function resetMenuForm() {
     }
     calculateMenuMargin();
 }
-function resetMenuForm() {
-    editingMenuId = null;
-    const nameEl = document.getElementById("newMenuName");
-    const priceEl = document.getElementById("menuPrice");
-    const availCheck = document.getElementById("menuAvailableCheck");
-    const container = document.getElementById("ingredientInputs");
-    const saveBtn = document.getElementById("saveMenuBtn");
-
-    if (nameEl) nameEl.value = "";
-    if (priceEl) priceEl.value = "";
-    if (availCheck) availCheck.checked = true;
-    if (container) {
-        container.innerHTML = "";
-        addIngredientRow();
-    }
-    if (saveBtn) {
-        saveBtn.innerText = "💾 Save Menu Item";
-        saveBtn.style.backgroundColor = "";
-    }
-    calculateMenuMargin();
-}
 
 async function saveMenuItem() {
     const nameEl = document.getElementById("newMenuName");
@@ -2344,37 +2375,6 @@ function previewMenuModalImage(input) {
     reader.readAsDataURL(file);
 }
 
-
-function compressImageToDataURL(file, maxSize = 600, quality = 0.7) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Failed to read image file."));
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onerror = () => reject(new Error("Invalid image file."));
-            img.onload = () => {
-                let { width, height } = img;
-                if (width > maxSize || height > maxSize) {
-                    if (width >= height) {
-                        height = Math.round((height * maxSize) / width);
-                        width = maxSize;
-                    } else {
-                        width = Math.round((width * maxSize) / height);
-                        height = maxSize;
-                    }
-                }
-                const canvas = document.createElement("canvas");
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, width, height);
-                resolve(canvas.toDataURL("image/jpeg", quality));
-            };
-            img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-    });
-}
 
 let pendingMenuImageDataUrl = "";
 let clearExistingMenuImage = false;
