@@ -191,32 +191,41 @@ function closeChangePinModal() {
 }
 
 function saveNewPin() {
-    const newPin = document.getElementById('newAdminPin').value;
-    const confirmPin = document.getElementById('confirmAdminPin').value;
+    const newPinEl = document.getElementById("newAdminPin");
+    const confirmPinEl = document.getElementById("confirmAdminPin");
+    const newPin = newPinEl ? newPinEl.value.trim() : "";
+    const confirmPin = confirmPinEl ? confirmPinEl.value.trim() : "";
 
-    if (newPin.length !== 4 || isNaN(newPin)) return showToast("PIN must be exactly 4 numbers.");
-    if (newPin !== confirmPin) return showToast("PINs do not match.");
+    if (!/^\d{4}$/.test(newPin)) {
+        return showToast("PIN must be exactly 4 digits.");
+    }
+    if (newPin !== confirmPin) {
+        return showToast("PINs do not match.");
+    }
 
     db.collection("settings").doc("security").set({ adminPin: newPin }, { merge: true })
-    .then(() => {
-        ADMIN_PIN = newPin;
-        if (typeof window.recordAuditEvent === "function") {
-            window.recordAuditEvent({
-                category: "SECURITY",
-                action: "CHANGE_ADMIN_PIN",
-                tableNo: "System Security",
-                amount: 0,
-                authorizedBy: window.lastPinAuthorizer || window.getAuditActor(),
-                details: "Master/Admin security PIN was changed."
-            });
-        }
-        showToast("Admin PIN successfully updated!");
-        closeChangePinModal();
-    })
-    .catch((error) => {
-        showToast("Error updating PIN. Check console.");
-        console.error(error);
-    });
+        .then(() => {
+            window.ADMIN_PIN = newPin;
+            if (typeof ADMIN_PIN !== "undefined") {
+                ADMIN_PIN = newPin;
+            }
+            if (typeof window.recordAuditEvent === "function") {
+                window.recordAuditEvent({
+                    category: "SECURITY",
+                    action: "CHANGE_ADMIN_PIN",
+                    tableNo: "System Security",
+                    amount: 0,
+                    authorizedBy: window.lastPinAuthorizer || window.getAuditActor(),
+                    details: "Master/Admin security PIN was changed."
+                });
+            }
+            showToast("Admin PIN successfully updated!");
+            closeChangePinModal();
+        })
+        .catch((error) => {
+            console.error("Error updating PIN:", error);
+            showToast("Error updating PIN in Firebase.");
+        });
 }
 
 function login() {

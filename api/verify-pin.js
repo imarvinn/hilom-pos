@@ -16,12 +16,28 @@ export default async function handler(req, res) {
             return res.status(400).json({ valid: false, error: "PIN must be 4 digits." });
         }
 
-        const expectedPin = process.env.MANAGER_PIN;
-        if (!expectedPin) {
-            return res.status(500).json({ valid: false, error: "MANAGER_PIN is not set in Vercel env vars." });
+        const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+        if (!projectId) {
+            return res.status(500).json({ valid: false, error: "Firebase project ID not configured." });
         }
 
-        if (pin !== expectedPin) {
+        const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/settings/security`;
+        const fsRes = await fetch(url, {
+            headers: { Authorization: authHeader }
+        });
+
+        if (!fsRes.ok) {
+            return res.status(401).json({ valid: false, error: "Unable to read security PIN from Firebase." });
+        }
+
+        const fsDoc = await fsRes.json();
+        const storedPin = String(fsDoc?.fields?.adminPin?.stringValue || "").trim();
+
+        if (!storedPin) {
+            return res.status(400).json({ valid: false, error: "No PIN set in Firebase settings/security." });
+        }
+
+        if (pin !== storedPin) {
             return res.status(401).json({ valid: false, error: "Invalid Manager PIN." });
         }
 
