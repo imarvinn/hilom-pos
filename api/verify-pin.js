@@ -27,25 +27,35 @@ export default async function handler(req, res) {
         });
 
         if (!fsRes.ok) {
-            return res.status(401).json({ valid: false, error: "Unable to read security PIN from Firebase." });
+            return res.status(401).json({ valid: false, error: "Unable to read security PINs from Firebase." });
         }
 
         const fsDoc = await fsRes.json();
-        const storedPin = String(fsDoc?.fields?.adminPin?.stringValue || "").trim();
+        const fields = fsDoc?.fields || {};
+        const storedMasterPin = String(fields?.masterPin?.stringValue || "").trim();
+        const storedAdminPin = String(fields?.adminPin?.stringValue || "").trim();
 
-        if (!storedPin) {
-            return res.status(400).json({ valid: false, error: "No PIN set in Firebase settings/security." });
+        if (!storedMasterPin && !storedAdminPin) {
+            return res.status(400).json({ valid: false, error: "No PINs set in Firebase settings/security." });
         }
 
-        if (pin !== storedPin) {
-            return res.status(401).json({ valid: false, error: "Invalid Manager PIN." });
+        if (storedMasterPin && pin === storedMasterPin) {
+            return res.status(200).json({
+                valid: true,
+                authorizedBy: "Master Admin",
+                role: "Master Admin"
+            });
         }
 
-        return res.status(200).json({
-            valid: true,
-            authorizedBy: "Manager",
-            role: "Admin"
-        });
+        if (storedAdminPin && pin === storedAdminPin) {
+            return res.status(200).json({
+                valid: true,
+                authorizedBy: "Manager",
+                role: "Admin"
+            });
+        }
+
+        return res.status(401).json({ valid: false, error: "Invalid PIN." });
     } catch (err) {
         console.error("Error in /api/verify-pin:", err);
         return res.status(500).json({ valid: false, error: err.message || "Server error verifying PIN." });
