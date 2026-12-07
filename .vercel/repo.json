@@ -1,0 +1,11 @@
+{
+  "remoteName": "origin",
+  "projects": [
+    {
+      "id": "prj_L2mBY9AuHLj7UUR1nTGJgNzJKFsM",
+      "name": "hilom-pos-inventory",
+      "directory": ".",
+      "orgId": "team_BisclV0HH8AVcaIIRCK3Yrkf"
+    }
+  ]
+}
