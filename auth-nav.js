@@ -3,7 +3,7 @@ window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATIO
     if (!user) return { valid: false, error: "Not signed in." };
 
     try {
-        const idToken = await user.getIdToken();
+        const idToken = await user.getIdToken(true);
         const res = await fetch("/api/verify-pin", {
             method: "POST",
             headers: {
@@ -12,7 +12,11 @@ window.verifyManagerPinServer = async function (pin, context = "POS_AUTHORIZATIO
             },
             body: JSON.stringify({ pin: String(pin || "").trim(), context })
         });
-        return await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            return { valid: false, error: data.error || `Unauthorized (${res.status}).` };
+        }
+        return data;
     } catch (err) {
         console.error("PIN verification request failed:", err);
         return { valid: false, error: "Unable to reach authorization server." };
