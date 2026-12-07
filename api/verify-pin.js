@@ -1,0 +1,53 @@
+export default async function handler(req, res) {
+    if (req.method !== "POST") {
+        return res.status(405).json({ valid: false, error: "Method not allowed." });
+    }
+
+    try {
+        const authHeader = req.headers.authorization || "";
+        if (!authHeader.startsWith("Bearer ")) {
+            return res.status(401).json({ valid: false, error: "Missing auth token." });
+        }
+
+        const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
+        const pin = String(body.pin || "").trim();
+
+        if (!/^\d{4}$/.test(pin)) {
+            return res.status(400).json({ valid: false, error: "PIN must be 4 digits." });
+        }
+
+        const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+        if (!projectId) {
+            return res.status(500).json({ valid: false, error: "Firebase project ID not configured." });
+        }
+
+        const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/settings/security`;
+        const fsRes = await fetch(url, {
+            headers: { Authorization: authHeader }
+        });
+
+        if (!fsRes.ok) {
+            return res.status(401).json({ valid: false, error: "Unable to read security PIN from Firebase." });
+        }
+
+        const fsDoc = await fsRes.json();
+        const storedPin = String(fsDoc?.fields?.adminPin?.stringValue || "").trim();
+
+        if (!storedPin) {
+            return res.status(400).json({ valid: false, error: "No PIN set in Firebase settings/security." });
+        }
+
+        if (pin !== storedPin) {
+            return res.status(401).json({ valid: false, error: "Invalid Manager PIN." });
+        }
+
+        return res.status(200).json({
+            valid: true,
+            authorizedBy: "Manager",
+            role: "Admin"
+        });
+    } catch (err) {
+        console.error("Error in /api/verify-pin:", err);
+        return res.status(500).json({ valid: false, error: err.message || "Server error verifying PIN." });
+    }
+}
