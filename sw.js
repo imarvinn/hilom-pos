@@ -1,70 +1,73 @@
+const CACHE_NAME = 'hilom-pwa-v3';
+const PRECACHE_ASSETS = [
+  './',
+  './index.html',
+  './experience.html',
+  './rooms.html',
+  './booking.html',
+  './contact.html',
+  './kitchen.html',
+  './public-style.css',
+  './pos-style.css',
+  './pos-billing.js',
+  './inventory.js',
+  './reports.js',
+  './auth-nav.js',
+  './firebase-init.js',
+  './hilom.png'
+];
+
 self.addEventListener('install', (e) => {
+  self.skipWaiting();
   e.waitUntil(
-    caches.open('hilom-pwa-v2').then((cache) => {
-      return cache.addAll([
-        './',
-        './index.html',
-        './experience.html',
-        './rooms.html',
-        './booking.html',
-        './contact.html',
-        './kitchen.html',
-        './public-style.css',
-        './pos-style.css',
-        './pos-billing.js',
-        './inventory.js',
-        './reports.js',
-        './auth-nav.js',
-        './firebase-init.js',
-        './hilom.png'
-      ]);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS))
   );
 });
 
-function buildValidatedUrl(baseUrl) {
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+function isValidSameOriginGet(request) {
+  if (request.method !== 'GET') return false;
   try {
-    if (baseUrl.includes('/../') || /\/%2e%2e\//i.test(baseUrl)) {
-      throw new Error('Invalid path');
-    }
-    const url = new URL(baseUrl);
-    const allowedDomains = [self.location.hostname, 'YOUR_ALLOWED_DOMAIN.example.com']; // add your allowed domains here
-    if (!allowedDomains.includes(url.hostname)) {
-      throw new Error('Invalid host');
-    }
-    if (!['http:', 'https:'].includes(url.protocol)) {
-      throw new Error('Invalid protocol');
-    }
-    return url.href;
+    const url = new URL(request.url);
+    if (!['http:', 'https:'].includes(url.protocol)) return false;
+    if (url.hostname !== self.location.hostname) return false;
+    if (url.pathname.includes('/../') || /\/%2e%2e\//i.test(url.pathname)) return false;
+    if (url.pathname.startsWith('/api/')) return false;
+    return true;
   } catch {
-    throw new Error('Invalid URL');
+    return false;
   }
 }
 
 self.addEventListener('fetch', (e) => {
-  buildValidatedUrl(e.request.url);
+  // Let external domains (Firebase, Google, localhost QZ Tray) and POST /api/* pass through normally
+  if (!isValidSameOriginGet(e.request)) return;
+
   e.respondWith(
     fetch(e.request)
-      .then((response) => {
-        // Optional: dynamically cache successful fresh requests
-        return response;
-      })
-      .catch(() => {
-        return caches.match(e.request).then((cachedResponse) => {
-          // If found in cache, return it. Otherwise, return a safe fallback Response.
-          if (cachedResponse) {
-            return cachedResponse;
+      .then((response) => response)
+      .catch(() =>
+        caches.match(e.request).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
+
+          const acceptHeader = e.request.headers.get('accept') || '';
+          if (acceptHeader.includes('text/html')) {
+            return caches.match('./booking.html');
           }
-          // Fallback response for un-cached assets/pages when offline
-          if (e.request.headers.get('accept').includes('text/html')) {
-            return caches.match('./booking.html'); // Fallback page
-          }
+
           return new Response('Network unavailable and asset not cached.', {
             status: 503,
             statusText: 'Service Unavailable',
             headers: { 'Content-Type': 'text/plain' }
           });
-        });
-      })
+        })
+      )
   );
 });
