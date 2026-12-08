@@ -12,6 +12,21 @@ function getAdminApp() {
   return initializeApp({ credential: cert(parsed) });
 }
 
+// Map your Firestore staff role values to the canonical POS roles.
+// Any role not listed here is denied PIN authorization.
+const ALLOWED_ROLE_MAP = {
+  "master": "Master Admin",
+  "master admin": "Master Admin",
+  "owner": "Master Admin",
+  "admin": "Admin",
+  "manager": "Admin"
+};
+
+function resolveAuthorizedRole(rawRole) {
+  const key = String(rawRole || "").trim().toLowerCase();
+  return ALLOWED_ROLE_MAP[key] || null;
+}
+
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -47,32 +62,51 @@ export default async function handler(req, res) {
     await getAuth(adminApp).verifyIdToken(idToken);
 
     const db = getFirestore(adminApp);
+    // Only queries the staff collection — settings/security is completely ignored
     const snap = await db.collection("staff").where("pin", "==", pin).get();
 
     if (snap.empty) {
       return res.status(401).json({ valid: false, error: "Invalid PIN." });
     }
 
-    const activeDoc = snap.docs.find((doc) => doc.data()?.active !== false);
-    if (!activeDoc) {
+    const matchingStaff = snap.docs
+      .map((doc) => ({ id: doc.id, ...doc.data() }))
+      .filter((member) => member.active !== false);
+
+    if (matchingStaff.length === 0) {
       return res.status(401).json({ valid: false, error: "Staff account is inactive." });
     }
 
-    const staffData = activeDoc.data() || {};
-    const role = String(staffData.role || "Admin").trim();
-    const name = String(staffData.name || role).trim();
+    if (matchingStaff.length > 1) {
+      return res.status(409).json({
+        valid: false,
+        error: "Duplicate PIN detected. Each admin or master must have a unique PIN."
+      });
+    }
+
+    const staffMember = matchingStaff[0];
+    const authorizedRole = resolveAuthorizedRole(staffMember.role);
+
+    if (!authorizedRole) {
+      return res.status(403).json({
+        valid: false,
+        error: "Your assigned role is not authorized to use an admin or master PIN."
+      });
+    }
+
+    const staffName = String(staffMember.name || authorizedRole).trim();
 
     return res.status(200).json({
       valid: true,
-      staffId: activeDoc.id,
-      authorizedBy: name,
-      role
+      staffId: staffMember.id,
+      authorizedBy: staffName,
+      role: authorizedRole
     });
   } catch (err) {
-    console.error("verify-pin staff lookup error:", err);
+    console.error("verify-pin error:", err);
     return res.status(500).json({
       valid: false,
-      error: err?.message || "Server error while verifying staff PIN."
+      error: err?.message || "Server error while verifying PIN."
     });
   }
 }
