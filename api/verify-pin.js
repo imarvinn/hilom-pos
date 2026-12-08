@@ -46,51 +46,33 @@ export default async function handler(req, res) {
     const adminApp = getAdminApp();
     await getAuth(adminApp).verifyIdToken(idToken);
 
-    const snap = await getFirestore(adminApp)
-      .collection("settings")
-      .doc("security")
-      .get();
+    const db = getFirestore(adminApp);
+    const snap = await db.collection("staff").where("pin", "==", pin).get();
 
-    if (!snap.exists) {
-      return res.status(404).json({
-        valid: false,
-        error: "Firestore document settings/security does not exist."
-      });
+    if (snap.empty) {
+      return res.status(401).json({ valid: false, error: "Invalid PIN." });
     }
 
-    const data = snap.data() || {};
-    const storedMasterPin = String(data.masterPin || "").trim();
-    const storedAdminPin = String(data.adminPin || "").trim();
-
-    if (!storedMasterPin && !storedAdminPin) {
-      return res.status(400).json({
-        valid: false,
-        error: "No masterPin or adminPin set in settings/security."
-      });
+    const activeDoc = snap.docs.find((doc) => doc.data()?.active !== false);
+    if (!activeDoc) {
+      return res.status(401).json({ valid: false, error: "Staff account is inactive." });
     }
 
-    if (storedMasterPin && pin === storedMasterPin) {
-      return res.status(200).json({
-        valid: true,
-        authorizedBy: "Master Admin",
-        role: "Master Admin"
-      });
-    }
+    const staffData = activeDoc.data() || {};
+    const role = String(staffData.role || "Admin").trim();
+    const name = String(staffData.name || role).trim();
 
-    if (storedAdminPin && pin === storedAdminPin) {
-      return res.status(200).json({
-        valid: true,
-        authorizedBy: "Manager",
-        role: "Admin"
-      });
-    }
-
-    return res.status(401).json({ valid: false, error: "Invalid PIN." });
+    return res.status(200).json({
+      valid: true,
+      staffId: activeDoc.id,
+      authorizedBy: name,
+      role
+    });
   } catch (err) {
-    console.error("verify-pin error:", err);
+    console.error("verify-pin staff lookup error:", err);
     return res.status(500).json({
       valid: false,
-      error: err?.message || "Server error while verifying PIN."
+      error: err?.message || "Server error while verifying staff PIN."
     });
   }
 }
