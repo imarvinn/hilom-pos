@@ -62,15 +62,23 @@ export default async function handler(req, res) {
     await getAuth(adminApp).verifyIdToken(idToken);
 
     const db = getFirestore(adminApp);
-    // Only queries the staff collection — settings/security is completely ignored
-    const snap = await db.collection("staff").where("pin", "==", pin).get();
+    // Query both "pinCode" (current standard) and "pin" (legacy fallback)
+    const [pinCodeSnap, legacyPinSnap] = await Promise.all([
+      db.collection("staff").where("pinCode", "==", pin).get(),
+      db.collection("staff").where("pin", "==", pin).get()
+    ]);
 
-    if (snap.empty) {
+    // Merge and deduplicate by document ID
+    const staffMap = new Map();
+    [...pinCodeSnap.docs, ...legacyPinSnap.docs].forEach((doc) => {
+      staffMap.set(doc.id, { id: doc.id, ...doc.data() });
+    });
+
+    if (staffMap.size === 0) {
       return res.status(401).json({ valid: false, error: "Invalid PIN." });
     }
 
-    const matchingStaff = snap.docs
-      .map((doc) => ({ id: doc.id, ...doc.data() }))
+    const matchingStaff = Array.from(staffMap.values())
       .filter((member) => member.active !== false);
 
     if (matchingStaff.length === 0) {
