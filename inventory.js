@@ -105,7 +105,10 @@ function renderInventoryPage(page = currentInvPage) {
                 <td>₱${(item.cost||0).toFixed(4)}/${escapeInvHTML(unitLabel) || 'unit'}</td>
                 <td>${expiryHTML}</td>
                 <td>${statusBadge}</td>
-                <td class="no-print"><button class="delete-btn" style="background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; border-radius:4px; cursor:pointer;" onclick="deleteItem('${escapeInvHTML(item.id)}')">✕</button></td>
+               <td class="no-print" style="white-space: nowrap;">
+                    <button onclick="openEditInventoryModal('${escapeInvHTML(item.id)}')" style="background:transparent; color:#4a6fa5; border:1px solid #4a6fa5; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold; margin-right:4px;">Edit</button>
+                    <button class="delete-btn" style="background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; border-radius:4px; cursor:pointer;" onclick="deleteItem('${escapeInvHTML(item.id)}')">✕</button>
+                </td>
             </tr>
         `;
     });
