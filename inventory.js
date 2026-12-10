@@ -232,17 +232,38 @@ function updateStockQty(id, change, currentQty) {
     db.collection("inventory").doc(id).update({ quantity: firebase.firestore.FieldValue.increment(change) }).catch(() => showToast("Error updating stock quantity."));
 }
 
+function updateCostInputPlaceholder() {
+    const unitSelect = document.getElementById("itemUnit");
+    const costModeSelect = document.getElementById("itemCostMode");
+    const costInput = document.getElementById("itemCost");
+    if (!unitSelect || !costModeSelect || !costInput) return;
+
+    const unit = unitSelect.value;
+    const mode = costModeSelect.value;
+    const unitLabel = unit === "pcs" ? "pc" : unit;
+
+    if (mode === "unit") {
+        costInput.placeholder = `Cost / ${unitLabel} (₱)`;
+        costInput.title = `Cost per 1 ${unitLabel}`;
+    } else {
+        costInput.placeholder = "Total Cost (₱)";
+        costInput.title = "Total cost of the full quantity entered";
+    }
+}
+
 // --- AUTO-CONVERTING ADD ITEM FUNCTION ---
 function addItem() {
     const name = document.getElementById("itemName").value.trim();
     const rawQty = parseFloat(document.getElementById("itemQty").value);
     const unitSelect = document.getElementById("itemUnit");
     const selectedUnit = unitSelect ? unitSelect.value : "pcs";
-    const totalCostInput = parseFloat(document.getElementById("itemCost").value);
+    const costModeSelect = document.getElementById("itemCostMode");
+    const costMode = costModeSelect ? costModeSelect.value : "total";
+    const costInput = parseFloat(document.getElementById("itemCost").value);
     const expiry = document.getElementById("itemExpiry").value;
 
-    if (!name || isNaN(rawQty) || isNaN(totalCostInput)) {
-        return showToast("Please fill in a valid name, quantity, and total cost.");
+    if (!name || isNaN(rawQty) || isNaN(costInput)) {
+        return showToast("Please fill in a valid name, quantity, and cost.");
     }
 
     let finalQty = rawQty;
@@ -257,8 +278,16 @@ function addItem() {
         baseUnit = "ml";
     }
 
-    // Automatically calculate cost per single base unit (e.g. cost per 1 gram)
-    const costPerUnit = finalQty > 0 ? (totalCostInput / finalQty) : 0;
+    // Calculate cost per single base unit (g, ml, or pc)
+    let costPerUnit = 0;
+    if (costMode === "unit") {
+        // If user entered Cost / kg or Cost / L, convert to Cost / g or Cost / ml
+        costPerUnit = (selectedUnit === "kg" || selectedUnit === "L")
+            ? (costInput / 1000)
+            : costInput;
+    } else {
+        costPerUnit = finalQty > 0 ? (costInput / finalQty) : 0;
+    }
 
     db.collection("inventory").add({
         name: name,
