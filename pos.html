@@ -422,9 +422,10 @@ body {
                 </div>
 
                 <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <label for="assetDeptFilter" style="font-size: 13px; font-weight: bold; color: #2b4227;">Filter by Department:</label>
-                        <select id="assetDeptFilter" onchange="renderAssetsTable()" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; margin: 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 260px;">
+                        <input type="text" id="assetSearchInput" placeholder="🔍 Search asset, category, or serial..." oninput="renderAssetsTable(1)" style="flex: 1; min-width: 180px; margin: 0; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px;">
+                        <label for="assetDeptFilter" style="font-size: 13px; font-weight: bold; color: #2b4227;">Department:</label>
+                        <select id="assetDeptFilter" onchange="renderAssetsTable(1)" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; margin: 0;">
                             <option value="ALL">All Departments</option>
                             <option value="Kitchen">Kitchen</option>
                             <option value="Rooms">Rooms</option>
@@ -466,6 +467,7 @@ body {
                         <tr><td colspan="9" style="text-align: center; color: #888; padding: 15px;">Loading assets...</td></tr>
                     </tbody>
                 </table>
+                <div id="assetsPagination" class="pagination-controls no-print"></div>
             </div>
         </div>
 

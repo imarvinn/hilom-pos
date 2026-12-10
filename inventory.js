@@ -486,33 +486,62 @@ function getAssetBadgeStyle(colorMap, key) {
     return `background: ${c.bg}; color: ${c.text}; border: 1px solid ${c.border}; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; display: inline-block; white-space: nowrap;`;
 }
 
-function renderAssetsTable() {
+let currentAssetPage = 1;
+const assetsPerPage = 10; // Shows 10 assets per page
+
+function getFilteredAssets() {
+    const filterEl = document.getElementById("assetDeptFilter");
+    const searchEl = document.getElementById("assetSearchInput");
+    const activeDept = filterEl ? filterEl.value : "ALL";
+    const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : "";
+
+    return allFixedAssetsData.filter(data => {
+        const dept = data.department || "Unassigned";
+        const matchesDept = activeDept === "ALL" || dept === activeDept;
+        if (!matchesDept) return false;
+
+        if (!searchTerm) return true;
+        return (
+            String(data.name || "").toLowerCase().includes(searchTerm) ||
+            String(data.category || "").toLowerCase().includes(searchTerm) ||
+            String(dept).toLowerCase().includes(searchTerm) ||
+            String(data.serialNumber || "").toLowerCase().includes(searchTerm) ||
+            String(data.status || "").toLowerCase().includes(searchTerm)
+        );
+    });
+}
+
+function renderAssetsTable(page = currentAssetPage) {
     const list = document.getElementById("assetsList");
+    const paginationDiv = document.getElementById("assetsPagination");
     if (!list) return;
 
     const filterEl = document.getElementById("assetDeptFilter");
+    const searchEl = document.getElementById("assetSearchInput");
     const activeDept = filterEl ? filterEl.value : "ALL";
+    const searchTerm = searchEl ? searchEl.value.trim() : "";
 
-    const filteredAssets = allFixedAssetsData.filter(data => {
-        const dept = data.department || "Unassigned";
-        return activeDept === "ALL" || dept === activeDept;
-    });
+    const filteredAssets = getFilteredAssets();
 
     list.innerHTML = "";
 
     if (filteredAssets.length === 0) {
-        const emptyMsg = activeDept === "ALL"
-            ? "No assets recorded yet."
-            : `No assets recorded under ${escapeInvHTML(activeDept)}.`;
+        const emptyMsg = searchTerm
+            ? `No assets matching "${escapeInvHTML(searchTerm)}".`
+            : (activeDept === "ALL"
+                ? "No assets recorded yet."
+                : `No assets recorded under ${escapeInvHTML(activeDept)}.`);
         list.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #888; padding: 15px;">${emptyMsg}</td></tr>`;
         document.getElementById("assetMetricTotalUnits").innerText = "0";
         document.getElementById("assetMetricTotalValuation").innerText = "₱0.00";
         document.getElementById("assetMetricActiveUnits").innerText = "0";
         document.getElementById("assetMetricMaintUnits").innerText = "0";
         document.getElementById("assetMetricDisposedUnits").innerText = "0";
+        if (paginationDiv) paginationDiv.innerHTML = "";
         return;
     }
 
+    // 1. Compute metrics across ALL filtered assets (not just the current page)
     let totalUnits = 0;
     let totalValuation = 0;
     let activeUnits = 0;
@@ -522,16 +551,31 @@ function renderAssetsTable() {
     filteredAssets.forEach(data => {
         const qty = data.quantity || 0;
         const cost = data.purchaseCost || 0;
-        const itemTotalCost = cost * qty;
         const status = data.status || "Active";
-        const department = data.department || "Unassigned";
 
         totalUnits += qty;
-        totalValuation += itemTotalCost;
+        totalValuation += cost * qty;
 
         if (status === "Active") activeUnits += qty;
         else if (status === "Maintenance") maintUnits += qty;
         else if (status === "Disposed") disposedUnits += qty;
+    });
+
+    // 2. Paginate rows
+    const totalPages = Math.ceil(filteredAssets.length / assetsPerPage) || 1;
+    if (page > totalPages) page = totalPages;
+    if (page < 1) page = 1;
+    currentAssetPage = page;
+
+    const startIndex = (page - 1) * assetsPerPage;
+    const pageItems = filteredAssets.slice(startIndex, startIndex + assetsPerPage);
+
+    pageItems.forEach(data => {
+        const qty = data.quantity || 0;
+        const cost = data.purchaseCost || 0;
+        const itemTotalCost = cost * qty;
+        const status = data.status || "Active";
+        const department = data.department || "Unassigned";
 
         let statusColor = "#557a46"; let bgStatus = "#e8f5e9";
         if (status === "Maintenance") { statusColor = "#d4a373"; bgStatus = "#fff3cd"; }
@@ -562,6 +606,15 @@ function renderAssetsTable() {
     document.getElementById("assetMetricActiveUnits").innerText = activeUnits;
     document.getElementById("assetMetricMaintUnits").innerText = maintUnits;
     document.getElementById("assetMetricDisposedUnits").innerText = disposedUnits;
+
+    // 3. Render pagination controls
+    if (paginationDiv) {
+        paginationDiv.innerHTML = `
+            <button class="page-btn" style="padding:5px 10px; margin:0 5px;" onclick="renderAssetsTable(${page - 1})" ${page === 1 ? 'disabled' : ''}>◄ Prev</button>
+            <span class="page-info" style="font-weight:bold;">Page ${page} of ${totalPages} (${filteredAssets.length} items)</span>
+            <button class="page-btn" style="padding:5px 10px; margin:0 5px;" onclick="renderAssetsTable(${page + 1})" ${page === totalPages ? 'disabled' : ''}>Next ►</button>
+        `;
+    }
 }
 
 
@@ -606,10 +659,7 @@ async function deleteAsset(id) {
 function printAssetReport() {
     const filterEl = document.getElementById("assetDeptFilter");
     const activeDept = filterEl ? filterEl.value : "ALL";
-    const itemsToPrint = allFixedAssetsData.filter(item => {
-        const dept = item.department || "Unassigned";
-        return activeDept === "ALL" || dept === activeDept;
-    });
+    const itemsToPrint = getFilteredAssets();
 
     if (itemsToPrint.length === 0) return showToast("No asset data available to print.");
 
