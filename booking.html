@@ -267,7 +267,10 @@
             firebase.initializeApp(firebaseConfig);
         }
         const db = firebase.firestore();
-        db.settings({ experimentalForceLongPolling: true, merge: true });
+db.settings({
+    experimentalAutoDetectLongPolling: true,
+    useFetchStreams: false
+});
 
         // 4. Pricing & Calendar Logic (Initialized ONCE)
         const roomRates = { "Deluxe": 3600, "Family": 5500, "Shoreline": 3800 };

@@ -23,6 +23,10 @@ if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
 const db = firebase.firestore();
+db.settings({
+    experimentalAutoDetectLongPolling: true,
+    useFetchStreams: false
+});
 const storage = typeof firebase.storage === "function" ? firebase.storage() : null;
 // Enable Firebase Offline Persistence (Local Caching)
 db.enablePersistence({ synchronizeTabs: true })
