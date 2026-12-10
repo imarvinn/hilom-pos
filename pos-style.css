@@ -314,7 +314,14 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
 .page-info { font-size: 14px; font-weight: bold; color: #555; }
 
 /* --- RECEIPT FORMATTING (Applies to Screen & Paper) --- */
-.receipt-logo { max-width: 100px; margin: 0 auto 10px auto; display: block; filter: grayscale(100%); }
+.receipt-logo {
+    width: 200px;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto 8px auto;
+    display: block;
+    filter: grayscale(100%);
+}
 .receipt-header { text-align: center; border-bottom: 1px dashed black; padding-bottom: 10px; margin-bottom: 10px; font-weight: bold; font-size: 16px; }
 .receipt-item { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px;}
 .receipt-footer { border-top: 1px dashed black; padding-top: 10px; margin-top: 10px; text-align: center; }
@@ -368,8 +375,9 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
     .sidebar.active { left: 0; }
 
     .sidebar-header img {
-        max-width: 120px !important;
-        margin-bottom: 5px !important;
+        width: 190px !important;
+        max-width: 100% !important;
+        margin-bottom: 8px !important;
     }
 
     /* Main content fills remaining screen height and scrolls */
