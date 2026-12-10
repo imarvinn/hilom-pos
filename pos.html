@@ -354,29 +354,36 @@ body {
             </div>
 
             <!-- LIVE INVENTORY CARD -->
-            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
-    <input type="text" id="itemName" placeholder="Ingredient Name (e.g., Rice)" required style="flex: 1; min-width: 150px;">
-    <input type="number" id="itemQty" placeholder="Qty" required style="width: 80px;">
+            <div class="card" id="liveInventoryCard">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; margin-bottom: 15px;">
+                    <h2 style="margin: 0; border: none; padding: 0;">Live Inventory Tracker</h2>
+                    <input type="text" id="inventorySearchInput" class="no-print" placeholder="🔍 Search ingredient, unit, or expiry..." oninput="renderInventoryPage(1)" style="width: 260px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px;">
+                </div>
 
-    <!-- Unit Selector -->
-    <select id="itemUnit" onchange="updateCostInputPlaceholder()" style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; width: 95px;">
-        <option value="g">g (Grams)</option>
-        <option value="kg">kg → g</option>
-        <option value="ml">ml</option>
-        <option value="L">L → ml</option>
-        <option value="pcs">pcs</option>
-    </select>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
+                    <input type="text" id="itemName" placeholder="Ingredient Name (e.g., Rice)" required style="flex: 1; min-width: 150px;">
+                    <input type="number" id="itemQty" placeholder="Qty" required style="width: 80px;">
 
-    <!-- Cost Mode Selector -->
-    <select id="itemCostMode" onchange="updateCostInputPlaceholder()" style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; width: 120px;">
-        <option value="unit">Cost / Unit</option>
-        <option value="total">Total Cost</option>
-    </select>
+                    <!-- Unit Selector -->
+                    <select id="itemUnit" onchange="updateCostInputPlaceholder()" style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; width: 95px;">
+                        <option value="g">g (Grams)</option>
+                        <option value="kg">kg → g</option>
+                        <option value="ml">ml</option>
+                        <option value="L">L → ml</option>
+                        <option value="pcs">pcs</option>
+                    </select>
 
-    <input type="number" id="itemCost" placeholder="Cost / g (₱)" title="Enter cost based on selected mode" required style="width: 125px;">
-    <input type="date" id="itemExpiry" title="Expiration Date (Optional)" style="width: 130px;">
-    <button class="add-btn no-print" onclick="addItem()">+ Add Stock</button>
-</div>
+                    <!-- Cost Mode Selector -->
+                    <select id="itemCostMode" onchange="updateCostInputPlaceholder()" style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; width: 120px;">
+                        <option value="unit">Cost / Unit</option>
+                        <option value="total">Total Cost</option>
+                    </select>
+
+                    <input type="number" id="itemCost" placeholder="Cost / g (₱)" title="Enter cost based on selected mode" required style="width: 125px;">
+                    <input type="date" id="itemExpiry" title="Expiration Date (Optional)" style="width: 130px;">
+                    <button class="add-btn no-print" onclick="addItem()">+ Add Stock</button>
+                </div>
+
                 <table>
                     <thead><tr><th>Item Name</th><th>Qty</th><th>Cost/Unit</th><th>Expiry</th><th>Stock Status</th><th class="no-print">Actions</th></tr></thead>
                     <tbody id="inventoryList"></tbody>
