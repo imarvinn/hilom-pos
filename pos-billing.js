@@ -1668,6 +1668,18 @@ function resetMenuForm() {
     calculateMenuMargin();
 }
 
+function collectRecipeFromModal() {
+    const recipe = [];
+    document.querySelectorAll("#ingredientInputs .ingredient-row").forEach((row) => {
+        const name = (row.querySelector(".ing-name")?.value || "").trim();
+        const qty = parseFloat(row.querySelector(".ing-qty")?.value);
+        if (name && !isNaN(qty) && qty > 0) {
+            recipe.push({ name, deduct: qty });
+        }
+    });
+    return recipe;
+}
+
 
 async function saveMenuItem() {
     const nameEl = document.getElementById("newMenuName");
