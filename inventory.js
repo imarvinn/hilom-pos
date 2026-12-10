@@ -253,6 +253,84 @@ async function deleteItem(id) {
     }
 }
 
+// --- EDIT INVENTORY ITEM LOGIC ---
+let editingInventoryId = null;
+
+function openEditInventoryModal(id) {
+    const item = allInventoryItems.find((i) => i.id === id);
+    if (!item) return showToast("Inventory item not found.");
+
+    editingInventoryId = id;
+
+    document.getElementById("editInvName").value = item.name || "";
+    document.getElementById("editInvQty").value = item.quantity ?? 0;
+
+    const unitSelect = document.getElementById("editInvUnit");
+    if (unitSelect) {
+        const hasUnit = Array.from(unitSelect.options).some((opt) => opt.value === item.unit);
+        unitSelect.value = hasUnit ? item.unit : "pcs";
+    }
+
+    document.getElementById("editInvCost").value = Number(item.cost || 0).toFixed(4);
+    document.getElementById("editInvExpiry").value = item.expiry || "";
+
+    const titleEl = document.getElementById("editInvModalTitle");
+    if (titleEl) titleEl.innerText = `Edit Item: ${item.name || ""}`;
+
+    document.getElementById("editInventoryModal").classList.remove("hidden");
+    setTimeout(() => document.getElementById("editInvName").focus(), 50);
+}
+
+function closeEditInventoryModal() {
+    const modal = document.getElementById("editInventoryModal");
+    if (modal) modal.classList.add("hidden");
+    editingInventoryId = null;
+}
+
+async function saveInventoryEdit() {
+    if (!editingInventoryId) return;
+
+    const rawName = document.getElementById("editInvName").value.trim();
+    const name = typeof sanitizeHTML === "function" ? sanitizeHTML(rawName) : rawName.replace(/[<>]/g, "");
+    const qty = parseFloat(document.getElementById("editInvQty").value);
+    const unit = document.getElementById("editInvUnit").value || "pcs";
+    const cost = parseFloat(document.getElementById("editInvCost").value);
+    const expiry = document.getElementById("editInvExpiry").value || null;
+
+    if (!name || isNaN(qty) || qty < 0 || isNaN(cost) || cost < 0) {
+        return showToast("Please enter a valid name, quantity, and cost.");
+    }
+
+    const oldItem = allInventoryItems.find((i) => i.id === editingInventoryId) || {};
+
+    try {
+        await db.collection("inventory").doc(editingInventoryId).update({
+            name: name,
+            quantity: qty,
+            unit: unit,
+            cost: cost,
+            expiry: expiry
+        });
+
+        if (typeof window.recordAuditEvent === "function") {
+            window.recordAuditEvent({
+                category: "SECURITY",
+                action: "EDIT_INVENTORY",
+                tableNo: "Inventory",
+                amount: qty * cost,
+                details: `Updated "${oldItem.name || name}": Name [${oldItem.name || "-"} → ${name}], Qty [${oldItem.quantity ?? 0}${oldItem.unit || ""} → ${qty}${unit}], Cost/Unit [₱${(oldItem.cost || 0).toFixed(4)} → ₱${cost.toFixed(4)}], Expiry [${oldItem.expiry || "-"} → ${expiry || "-"}].`
+            });
+        }
+
+        showToast(`"${name}" updated successfully!`);
+        closeEditInventoryModal();
+    } catch (err) {
+        console.error("Error updating inventory item:", err);
+        showToast("Failed to update inventory item.");
+    }
+}
+
+
 // --- INVENTORY TAB SWITCHER ---
 function switchInvTab(tabName) {
     const liveCard = document.getElementById("liveInventoryCard");
