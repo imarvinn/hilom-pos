@@ -32,28 +32,45 @@ function loadInventory() {
     });
 }
 
-// 1. RENDER LIVE TRACKER TABLE
-function renderInventoryPage(page) {
+// 1. RENDER LIVE TRACKER TABLE (WITH SEARCH & PAGINATION)
+function renderInventoryPage(page = currentInvPage) {
     const invList = document.getElementById("inventoryList");
     const paginationDiv = document.getElementById("inventoryPagination");
     
     // Safety check: Abort if the HTML elements don't exist yet
     if (!invList || !paginationDiv) return;
-    
-    const totalPages = Math.ceil(allInventoryItems.length / invItemsPerPage) || 1;
+
+    const searchEl = document.getElementById("inventorySearchInput");
+    const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : "";
+
+    const filteredItems = searchTerm
+        ? allInventoryItems.filter((item) => {
+            const name = String(item.name || "").toLowerCase();
+            const unit = String(item.unit || "").toLowerCase();
+            const expiry = String(item.expiry || "").toLowerCase();
+            return name.includes(searchTerm) || unit.includes(searchTerm) || expiry.includes(searchTerm);
+        })
+        : allInventoryItems;
+
+    invList.innerHTML = "";
+
+    if (filteredItems.length === 0) {
+        const emptyMsg = searchTerm
+            ? `No inventory items matching "${escapeInvHTML(searchEl.value.trim())}".`
+            : "No inventory items found.";
+        invList.innerHTML = `<tr><td colspan='6' style='text-align:center; color:#888; padding:15px;'>${emptyMsg}</td></tr>`;
+        paginationDiv.innerHTML = "";
+        return;
+    }
+
+    const totalPages = Math.ceil(filteredItems.length / invItemsPerPage) || 1;
     if (page > totalPages) page = totalPages;
     if (page < 1) page = 1;
     currentInvPage = page;
 
     const startIndex = (page - 1) * invItemsPerPage;
     const endIndex = startIndex + invItemsPerPage;
-    const pageItems = allInventoryItems.slice(startIndex, endIndex);
-
-    invList.innerHTML = ""; 
-    
-    if (pageItems.length === 0) {
-        invList.innerHTML = "<tr><td colspan='6' style='text-align:center;'>No inventory items found.</td></tr>";
-    }
+    const pageItems = filteredItems.slice(startIndex, endIndex);
 
     pageItems.forEach((item) => {
         let expiryHTML = "-";
@@ -96,7 +113,7 @@ function renderInventoryPage(page) {
     // Build Pagination Buttons
     paginationDiv.innerHTML = `
         <button class="page-btn" style="padding:5px 10px; margin:0 5px;" onclick="renderInventoryPage(${page - 1})" ${page === 1 ? 'disabled' : ''}>◄ Prev</button>
-        <span class="page-info" style="font-weight:bold;">Page ${page} of ${totalPages}</span>
+        <span class="page-info" style="font-weight:bold;">Page ${page} of ${totalPages} (${filteredItems.length} items)</span>
         <button class="page-btn" style="padding:5px 10px; margin:0 5px;" onclick="renderInventoryPage(${page + 1})" ${page === totalPages ? 'disabled' : ''}>Next ►</button>
     `;
 }

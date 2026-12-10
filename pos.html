@@ -354,8 +354,10 @@ body {
             </div>
 
             <!-- LIVE INVENTORY CARD -->
-            <div class="card" id="liveInventoryCard">
-                <h2>Live Inventory Tracker</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; margin-bottom: 15px;">
+                    <h2 style="margin: 0; border: none; padding: 0;">Live Inventory Tracker</h2>
+                    <input type="text" id="inventorySearchInput" class="no-print" placeholder="🔍 Search ingredient, unit, or expiry..." oninput="renderInventoryPage(1)" style="width: 260px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px;">
+                </div>
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
     <input type="text" id="itemName" placeholder="Ingredient Name (e.g., Rice)" required style="flex: 1; min-width: 150px;">
     <input type="number" id="itemQty" placeholder="Qty" required style="width: 80px;">
