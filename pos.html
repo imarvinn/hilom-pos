@@ -386,9 +386,12 @@ body {
             <!-- SHIFT ANALYSIS CARD -->
             <div class="card hidden" id="inventoryReportCard">
                 <div class="print-only">HILOM POS - End of Shift Stock Report</div>
-                <div class="no-print" style="display: flex; justify-content: space-between; margin-bottom: 15px;">
+               <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
                     <h2 style="margin: 0; border: none;">Shift Stock Analysis</h2>
-                    <button class="save-btn" onclick="printInventoryReport()">🖨️ Print Stock Report</button>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="add-btn" onclick="syncShiftStartStock()">🔄 Sync New Shift</button>
+                        <button class="save-btn" onclick="printInventoryReport()">🖨️ Print Stock Report</button>
+                    </div>
                 </div>
                 <table>
                     <thead><tr><th>Item Name</th><th>Start of Shift</th><th>End of Shift (Current)</th><th>Deducted During Shift</th></tr></thead>

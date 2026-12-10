@@ -18,18 +18,69 @@ const invItemsPerPage = 10; // Shows 10 items per page
 let currentRepPage = 1;
 const repItemsPerPage = 10;
 
+let inventoryListener = null;
+
 function loadInventory() {
-    db.collection("inventory").orderBy("name").onSnapshot((snapshot) => {
+    if (inventoryListener !== null) {
+        renderInventoryPage(currentInvPage);
+        renderReportPage(currentRepPage);
+        return;
+    }
+
+    inventoryListener = db.collection("inventory").orderBy("name").onSnapshot((snapshot) => {
         allInventoryItems = [];
+        const missingBaselineDocs = [];
+
         snapshot.forEach((doc) => {
-            allInventoryItems.push({ id: doc.id, ...doc.data() });
+            const data = doc.data();
+            allInventoryItems.push({ id: doc.id, ...data });
+
+            // Track older items that don't have shiftStartQty saved yet
+            if (data.shiftStartQty === undefined || data.shiftStartQty === null) {
+                missingBaselineDocs.push({ ref: doc.ref, qty: Number(data.quantity) || 0 });
+            }
         });
-        // Render both tables when data updates
+
+        // One-time backfill so deductions calculate accurately on older items
+        if (missingBaselineDocs.length > 0) {
+            const batch = db.batch();
+            missingBaselineDocs.forEach((entry) => {
+                batch.update(entry.ref, { shiftStartQty: entry.qty });
+            });
+            batch.commit().catch((err) => console.warn("Baseline backfill skipped:", err));
+        }
+
+        // Render both tables live whenever Firestore updates
         renderInventoryPage(currentInvPage);
         renderReportPage(currentRepPage);
     }, (error) => {
         console.error("Error loading inventory:", error);
     });
+}
+
+// Reset "Start of Shift" quantities to current live stock (for starting a new shift)
+async function syncShiftStartStock(skipConfirm = false) {
+    if (!allInventoryItems.length) return showToast("No inventory items to sync.");
+
+    if (!skipConfirm) {
+        const confirmed = window.hilomConfirm
+            ? await hilomConfirm("Reset 'Start of Shift' stock to match current live inventory for a new shift?")
+            : confirm("Reset 'Start of Shift' stock to match current live inventory?");
+        if (!confirmed) return;
+    }
+
+    try {
+        const batch = db.batch();
+        allInventoryItems.forEach((item) => {
+            const ref = db.collection("inventory").doc(item.id);
+            batch.update(ref, { shiftStartQty: Number(item.quantity) || 0 });
+        });
+        await batch.commit();
+        showToast("Shift Stock Analysis synced to current inventory!");
+    } catch (err) {
+        console.error("Error syncing shift baseline:", err);
+        showToast("Failed to sync shift stock.");
+    }
 }
 
 // 1. RENDER LIVE TRACKER TABLE (WITH SEARCH & PAGINATION)
@@ -365,6 +416,10 @@ function switchInvTab(tabName) {
         reportCard.classList.remove("hidden");
         btnReport.style.backgroundColor = "#8c5d3a"; // Brown
         btnReport.style.color = "white";
+
+        // Ensure listener is active and table is freshly rendered
+        if (typeof loadInventory === "function") loadInventory();
+        renderReportPage(currentRepPage);
     } else if (tabName === 'assets') {
         assetsCard.classList.remove("hidden");
         btnAssets.style.backgroundColor = "#2b4227"; // Dark Green
