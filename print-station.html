@@ -59,7 +59,32 @@
         </div>
     </div>
 
-    <script>
+      <script>
+
+       // Authenticate with QZ Tray using our certificate + Vercel signer
+        qz.security.setCertificatePromise((resolve, reject) => {
+            fetch("/digital-certificate.txt", {
+                cache: "no-store",
+                headers: { "Content-Type": "text/plain" }
+            })
+                .then((res) => res.ok ? res.text().then(resolve) : reject(new Error("Certificate not found")))
+                .catch(reject);
+        });
+
+        qz.security.setSignatureAlgorithm("SHA512");
+        qz.security.setSignaturePromise((toSign) => {
+            return (resolve, reject) => {
+                fetch("/api/qz-sign", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ request: toSign })
+                })
+                    .then((res) => res.ok ? res.text().then(resolve) : res.text().then((t) => reject(new Error(t))))
+                    .catch(reject);
+            };
+        });
+
+  
         const processingIds = new Set();
         let jobQueue = [];
         let isPrinting = false;
