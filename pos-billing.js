@@ -1,3 +1,28 @@
+// Authenticate POS direct printing with QZ Tray using our certificate + Vercel signer
+if (typeof qz !== "undefined" && qz.security) {
+    qz.security.setCertificatePromise((resolve, reject) => {
+        fetch("/digital-certificate.txt?v=2", {
+            cache: "no-store",
+            headers: { "Content-Type": "text/plain" }
+        })
+            .then((res) => res.ok ? res.text().then((t) => resolve(t.trim())) : reject(new Error("Certificate not found")))
+            .catch(reject);
+    });
+
+    qz.security.setSignatureAlgorithm("SHA512");
+    qz.security.setSignaturePromise((toSign) => {
+        return (resolve, reject) => {
+            fetch("/api/qz-sign", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ request: toSign })
+            })
+                .then((res) => res.ok ? res.text().then((t) => resolve(t.trim())) : res.text().then((t) => reject(new Error(t))))
+                .catch(reject);
+        };
+    });
+}
+
 // --- DIGITAL RECEIPT ANIMATION (WITH KITCHEN AUTO-PRINT) ---
 function showDigitalReceipt(sourceAreaId) {
     if(sourceAreaId === 'customerReceiptArea') currentPrintType = 'print-receipt';
