@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HILOM Print Station</title>
+    <link rel="icon" type="image/png" href="hilom.png">
+    <script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.4/qz-tray.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="firebase-init.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f4f6f4; color: #333; margin: 0; padding: 24px; }
+        .card { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+        h1 { margin: 0 0 6px; color: #2b4227; font-size: 22px; }
+        .status-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+        .pill { padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; }
+        .ok { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        .err { background: #ffebee; color: #c62828; border: 1px solid #f5c6cb; }
+        .wait { background: #fff3cd; color: #8c5d3a; border: 1px solid #ffeeba; }
+        .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
+        button { padding: 10px 16px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; background: #2b4227; color: #fff; }
+        button.sec { background: #8c5d3a; }
+        button.alt { background: #4a6fa5; }
+        input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        #logBox { background: #1e1e1e; color: #55efc4; font-family: monospace; font-size: 12px; padding: 14px; border-radius: 8px; height: 280px; overflow-y: auto; white-space: pre-wrap; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🖨️ HILOM POS — Counter Print Station</h1>
+        <p style="margin: 0; color: #666; font-size: 14px;">Keep this tab open on the counter PC with QZ Tray running to auto-print orders from iPads.</p>
+
+        <!-- Login Box (shown only if not signed in) -->
+        <div id="loginBox" class="hidden" style="margin-top: 20px;">
+            <input type="email" id="psEmail" placeholder="Staff Email">
+            <input type="password" id="psPassword" placeholder="Password">
+            <button onclick="stationLogin()">Sign In & Start Print Station</button>
+            <p id="psErr" style="color:#bd4b4b; font-size:13px;"></p>
+        </div>
+
+        <!-- Station Controls -->
+        <div id="stationBox" class="hidden">
+            <div class="status-row">
+                <span id="qzStatus" class="pill wait">QZ Tray: Connecting...</span>
+                <span id="dbStatus" class="pill wait">Print Queue: Waiting...</span>
+            </div>
+
+            <div class="btn-row">
+                <button onclick="connectQZ()">🔄 Reconnect QZ Tray</button>
+                <button class="alt" onclick="listPrinters()">📋 Show Windows Printers</button>
+                <button class="sec" onclick="testPrint('FrontDesk_Printer')">Test Front Desk</button>
+                <button class="sec" onclick="testPrint('Kitchen_Printer')">Test Kitchen</button>
+            </div>
+
+            <div id="logBox">Initializing Print Station...</div>
+        </div>
+    </div>
+
+    <script>
+        const processingIds = new Set();
+        let jobQueue = [];
+        let isPrinting = false;
+        let queueUnsub = null;
+
+        function log(msg) {
+            const box = document.getElementById("logBox");
+            const time = new Date().toLocaleTimeString();
+            box.textContent = `[${time}] ${msg}\n` + box.textContent;
+        }
+
+        function setPill(id, text, cls) {
+            const el = document.getElementById(id);
+            el.textContent = text;
+            el.className = `pill ${cls}`;
+        }
+
+        async function connectQZ() {
+            try {
+                if (qz.websocket.isActive()) {
+                    setPill("qzStatus", "QZ Tray: Connected", "ok");
+                    return true;
+                }
+                setPill("qzStatus", "QZ Tray: Connecting...", "wait");
+                await qz.websocket.connect();
+                setPill("qzStatus", "QZ Tray: Connected", "ok");
+                log("QZ Tray connected.");
+                return true;
+            } catch (err) {
+                setPill("qzStatus", "QZ Tray: Disconnected", "err");
+                log("QZ Tray error: " + (err.message || err));
+                return false;
+            }
+        }
+
+        async function listPrinters() {
+            if (!(await connectQZ())) return;
+            const printers = await qz.printers.find();
+            log("Installed Windows Printers:\n  - " + printers.join("\n  - "));
+        }
+
+        async function testPrint(printerName) {
+            if (!(await connectQZ())) return;
+            try {
+                const printer = await qz.printers.find(printerName);
+                const config = qz.configs.create(printer);
+                await qz.print(config, [`\nHILOM POS TEST\nPrinter: ${printerName}\nTime: ${new Date().toLocaleString()}\n\n\n\x1D\x56\x41\x03`]);
+                log(`Test slip sent to ${printerName}.`);
+            } catch (err) {
+                log(`Test failed for ${printerName}: ${err.message || err}`);
+            }
+        }
+
+        async function processQueue() {
+            if (isPrinting || jobQueue.length === 0) return;
+            isPrinting = true;
+
+            while (jobQueue.length > 0) {
+                const job = jobQueue.shift();
+                try {
+                    if (!(await connectQZ())) {
+                        log(`Skipped ${job.printer} — QZ Tray not running.`);
+                        processingIds.delete(job.id);
+                        continue;
+                    }
+
+                    const printer = await qz.printers.find(job.printer);
+                    const config = qz.configs.create(printer, {
+                        margins: { top: 0, right: 0, bottom: 0, left: 0 }
+                    });
+
+                    await qz.print(config, [{
+                        type: 'pixel',
+                        format: 'image',
+                        flavor: 'base64',
+                        data: job.imageBase64
+                    }]);
+
+                    // Mark printed and strip base64 image so Firestore stays lightweight
+                    await db.collection("print_jobs").doc(job.id).update({
+                        status: "PRINTED",
+                        imageBase64: firebase.firestore.FieldValue.delete(),
+                        printedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    log(`PRINTED -> ${job.printer} (${job.printType || "receipt"}) by ${job.requestedBy || "iPad"}`);
+                } catch (err) {
+                    log(`ERROR printing to ${job.printer}: ${err.message || err}`);
+                    await db.collection("print_jobs").doc(job.id).update({
+                        status: "FAILED",
+                        error: String(err.message || err)
+                    }).catch(() => {});
+                }
+            }
+
+            isPrinting = false;
+        }
+
+        function startListening() {
+            if (queueUnsub) queueUnsub();
+            setPill("dbStatus", "Print Queue: Listening", "ok");
+            log("Listening for iPad print jobs...");
+
+            queueUnsub = db.collection("print_jobs")
+                .where("status", "==", "PENDING")
+                .onSnapshot((snapshot) => {
+                    snapshot.docChanges().forEach((change) => {
+                        if (change.type === "added") {
+                            const id = change.doc.id;
+                            if (processingIds.has(id)) return;
+                            processingIds.add(id);
+                            jobQueue.push({ id, ...change.doc.data() });
+                        }
+                    });
+                    processQueue();
+                }, (err) => {
+                    setPill("dbStatus", "Print Queue: Error", "err");
+                    log("Firestore listener error: " + err.message);
+                });
+        }
+
+        function stationLogin() {
+            const email = document.getElementById("psEmail").value.trim();
+            const pass = document.getElementById("psPassword").value.trim();
+            firebase.auth().signInWithEmailAndPassword(email, pass)
+                .catch(err => document.getElementById("psErr").textContent = err.message);
+        }
+
+        firebase.auth().onAuthStateChanged(async (user) => {
+            if (user) {
+                document.getElementById("loginBox").classList.add("hidden");
+                document.getElementById("stationBox").classList.remove("hidden");
+                await connectQZ();
+                startListening();
+            } else {
+                document.getElementById("loginBox").classList.remove("hidden");
+                document.getElementById("stationBox").classList.add("hidden");
+            }
+        });
+    </script>
+</body>
+</html>

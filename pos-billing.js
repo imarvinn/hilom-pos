@@ -43,13 +43,50 @@ async function triggerPhysicalPrint() {
         targetPrinterName = FRONT_DESK_PRINTER_NAME;
     } else if (currentPrintType === 'print-ticket') {
         areaId = "kitchenTicketArea";
-        targetPrinterName = KITCHEN_PRINTER_NAME; // <-- Routes Kitchen Orders to Kitchen!
+        targetPrinterName = KITCHEN_PRINTER_NAME;
     }
 
     const targetEl = document.getElementById(areaId);
     if (!targetEl) return showToast("Nothing to print!");
 
-    // 2. WINDOWS PC WITH QZ TRAY: Automatic Silent Dual-Printer Routing
+    const paper = document.getElementById("animatedReceiptPaper");
+    const renderNode = (paper && paper.innerHTML.trim() !== "") ? paper : targetEl;
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // 2. IPAD / IPHONE: Send directly to Counter PC via Firestore Print Queue
+    if (isIOS) {
+        try {
+            showToast(`Sending to ${targetPrinterName}...`);
+            const canvas = await html2canvas(renderNode, { scale: 2, backgroundColor: "#ffffff" });
+            let base64Image = canvas.toDataURL("image/png").split(",")[1];
+
+            // Stay safely under Firestore's 1 MB document limit on very long receipts
+            if (base64Image.length > 850000) {
+                base64Image = canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+            }
+
+            const actor = typeof window.getAuditActor === "function" ? window.getAuditActor() : "iPad POS";
+            await db.collection("print_jobs").add({
+                printer: targetPrinterName,
+                printType: currentPrintType,
+                imageBase64: base64Image,
+                status: "PENDING",
+                requestedBy: actor,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            showToast(`Sent to ${targetPrinterName}!`);
+            return;
+        } catch (err) {
+            console.error("Failed to queue iPad print job:", err);
+            showToast("Print queue failed. Check internet connection.");
+            return;
+        }
+    }
+
+    // 3. WINDOWS PC WITH QZ TRAY: Direct Silent Dual-Printer Routing
     if (typeof qz !== "undefined") {
         try {
             if (!qz.websocket.isActive()) {
@@ -60,9 +97,6 @@ async function triggerPhysicalPrint() {
                 margins: { top: 0, right: 0, bottom: 0, left: 0 }
             });
 
-            // Capture the exact receipt styling as a sharp image for 80mm thermal output
-            const paper = document.getElementById("animatedReceiptPaper");
-            const renderNode = (paper && paper.innerHTML.trim() !== "") ? paper : targetEl;
             const canvas = await html2canvas(renderNode, { scale: 2, backgroundColor: "#ffffff" });
             const base64Image = canvas.toDataURL("image/png").split(",")[1];
 
@@ -80,36 +114,10 @@ async function triggerPhysicalPrint() {
         }
     }
 
-    // 3. FALLBACK FOR DESKTOP (Single Default Printer via window.print)
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || 
-                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-    if (!isIOS) {
-        document.body.classList.add(currentPrintType); 
-        window.print(); 
-        document.body.classList.remove(currentPrintType);
-        return;
-    }
-
-    // 4. IPAD / IPHONE: Render crisp receipt image & open iOS Share Sheet
-    const paper = document.getElementById("animatedReceiptPaper");
-    const iosTarget = (paper && paper.innerHTML.trim() !== "") ? paper : targetEl;
-
-    try {
-        if (typeof html2canvas === "function") {
-            showToast(`Preparing ${currentPrintType === 'print-ticket' ? 'Kitchen Ticket' : 'Receipt'}...`);
-            const canvas = await html2canvas(iosTarget, { scale: 2, backgroundColor: "#ffffff" });
-            canvas.toBlob(async (blob) => {
-                const file = new File([blob], "hilom-print.png", { type: "image/png" });
-                if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                    await navigator.share({ files: [file], title: targetPrinterName });
-                }
-            }, "image/png");
-            return;
-        }
-    } catch (err) {
-        console.error("iOS receipt capture error:", err);
-    }
+    // 4. DESKTOP FALLBACK (Single Default Printer via window.print)
+    document.body.classList.add(currentPrintType);
+    window.print();
+    document.body.classList.remove(currentPrintType);
 }
 
 function tearReceipt() {
