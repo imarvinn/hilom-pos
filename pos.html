@@ -453,9 +453,15 @@ body {
                             <option value="General / Shared">General / Shared</option>
                             <option value="Unassigned">Unassigned</option>
                         </select>
+                        <label for="assetRoomFilter" style="font-size: 13px; font-weight: bold; color: #2b4227;">Room:</label>
+<select id="assetRoomFilter" onchange="renderAssetsTable(1)" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; margin: 0;">
+    <option value="ALL">All Rooms</option>
+</select>
+                        
                     </div>
                     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                         <button class="add-btn" onclick="openAssetModal()" style="margin: 0; padding: 8px 16px;">+ Add Fixed Asset</button>
+                        <button class="save-btn" onclick="openAssetRoomsModal()" style="background: #8c5d3a; padding: 8px 14px; margin: 0;">🚪 Manage Rooms</button>
                         <button class="save-btn" onclick="printAssetReport()" style="background: #2b4227; padding: 8px 16px; margin: 0;">🖨️ Print Asset Valuation Report</button>
                     </div>
                 </div>
@@ -470,6 +476,7 @@ body {
                             <th style="padding: 10px;">Item Name</th>
                             <th style="padding: 10px;">Category</th>
                             <th style="padding: 10px;">Department</th>
+                            <th style="padding: 10px;">Room / Location</th>
                             <th style="padding: 10px;">Qty</th>
                             <th style="padding: 10px;">Cost (₱)</th>
                             <th style="padding: 10px;">Serial No.</th>
@@ -818,7 +825,7 @@ body {
     </div> <!-- End Dashboard Layout -->
 
 
-    <!-- FIXED ASSET ADD / EDIT MODAL -->
+   <!-- FIXED ASSET ADD / EDIT MODAL -->
     <div id="assetModal" class="modal-overlay hidden no-print" style="z-index: 2600;" onclick="if(event.target === this) closeAssetModal()">
         <div class="modal-content" style="max-width: 520px; width: 92vw; text-align: left;">
             <h2 id="assetModalTitle" style="border-bottom: 2px solid #e0e5e0; color: #2b4227; margin-top: 0; margin-bottom: 16px; padding-bottom: 10px;">Add New Fixed Asset</h2>
@@ -858,6 +865,16 @@ body {
                     </select>
                 </div>
 
+                <div style="grid-column: 1 / -1;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px;">Room / Location</label>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <select id="assetRoom" style="flex: 1; margin: 0; padding: 10px; box-sizing: border-box;">
+                            <option value="">-- Select Room / Location --</option>
+                        </select>
+                        <button type="button" class="save-btn" onclick="openAssetRoomsModal()" style="background: #8c5d3a; padding: 10px 12px; margin: 0; white-space: nowrap; font-size: 12px;">+ Manage</button>
+                    </div>
+                </div>
+
                 <div>
                     <label style="display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px;">Quantity *</label>
                     <input type="number" id="assetQty" placeholder="1" min="0" required style="width: 100%; margin: 0; padding: 10px; box-sizing: border-box;">
@@ -894,6 +911,26 @@ body {
             </div>
         </div>
     </div>
+
+    <!-- MANAGE ASSET ROOMS MODAL -->
+<div id="assetRoomsModal" class="modal-overlay hidden no-print" style="z-index: 2700;" onclick="if(event.target === this) closeAssetRoomsModal()">
+    <div class="modal-content" style="max-width: 460px; width: 92vw; text-align: left;">
+        <h2 style="border-bottom: 2px solid #e0e5e0; color: #2b4227; margin-top: 0; margin-bottom: 14px; padding-bottom: 10px;">Manage Asset Rooms / Locations</h2>
+
+        <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 16px;">
+            <input type="text" id="newAssetRoomName" placeholder="e.g., Family Room, Akina Room, Stock Room" style="width: 100%; margin: 0; padding: 10px; box-sizing: border-box;" onkeydown="if(event.key === 'Enter') addAssetRoom()">
+            <button type="button" class="add-btn" onclick="addAssetRoom()" style="padding: 10px 14px; margin: 0;">+ Add</button>
+        </div>
+
+        <div id="assetRoomsList" style="max-height: 280px; overflow-y: auto; background: #f9f9f9; border: 1px solid #e0e5e0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+            <p style="color:#888; font-size:13px; margin:0;">Loading rooms...</p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr; margin-top: 16px;">
+            <button type="button" class="save-btn" onclick="closeAssetRoomsModal()" style="padding: 11px; background: #2b4227; margin: 0;">Done</button>
+        </div>
+    </div>
+</div>
 
 
     <!-- INVENTORY ITEM EDIT MODAL -->
@@ -1646,8 +1683,8 @@ body {
     <script src="firebase-init.js"></script>
     <script src="rooms.js?v=2"></script>
     <script src="auth-nav.js"></script>
-    <script src="pos-billing.js?v=3"></script>
-    <script src="inventory.js?v=4"></script>
+    <script src="pos-billing.js?v=4"></script>
+    <script src="inventory.js?v=5"></script>
     <script src="reports.js"></script>
     
     

@@ -476,13 +476,225 @@ function printInventoryReport() {
 }
 
 // ==========================================
-// FIXED ASSETS LOGIC (WITH DEPARTMENT & EDITING)
+// FIXED ASSETS LOGIC (WITH DEPARTMENT, ROOMS & EDITING)
 // ==========================================
 
+const ASSET_ROOMS_COLLECTION = "asset_rooms";
+const DEFAULT_ASSET_ROOMS = [
+    "Family Room",
+    "Standard Room",
+    "Kitchen",
+    "Stock Room",
+    "Shoreline Room",
+    "Akina Room"
+];
+
+let assetRoomsListener = null;
+let allAssetRooms = [];
+let assetRoomsMap = {}; // { roomId: "Room Name" }
 let editingAssetId = null;
+
+// Seed default rooms once if asset_rooms collection is empty
+async function seedDefaultAssetRooms() {
+    const snap = await db.collection(ASSET_ROOMS_COLLECTION).limit(1).get();
+    if (!snap.empty) return;
+
+    const batch = db.batch();
+    DEFAULT_ASSET_ROOMS.forEach((name) => {
+        const ref = db.collection(ASSET_ROOMS_COLLECTION).doc();
+        batch.set(ref, {
+            name: name,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+    });
+    await batch.commit();
+}
+
+// Listen to asset_rooms in real time
+function loadAssetRooms() {
+    if (assetRoomsListener !== null) {
+        renderAssetRoomDropdowns();
+        renderAssetRoomsManagerList();
+        return;
+    }
+
+    seedDefaultAssetRooms().catch((err) => console.warn("Asset room seed skipped:", err));
+
+    assetRoomsListener = db.collection(ASSET_ROOMS_COLLECTION).orderBy("name").onSnapshot((snapshot) => {
+        allAssetRooms = [];
+        assetRoomsMap = {};
+        snapshot.forEach((doc) => {
+            const name = doc.data().name || "Unnamed Room";
+            allAssetRooms.push({ id: doc.id, name });
+            assetRoomsMap[doc.id] = name;
+        });
+
+        renderAssetRoomDropdowns();
+        renderAssetRoomsManagerList();
+        renderAssetsTable(currentAssetPage);
+    }, (error) => {
+        console.error("Error loading asset rooms:", error);
+    });
+}
+
+function renderAssetRoomDropdowns() {
+    const formSelect = document.getElementById("assetRoom");
+    const filterSelect = document.getElementById("assetRoomFilter");
+
+    if (formSelect) {
+        const prevVal = formSelect.value;
+        formSelect.innerHTML = '<option value="">-- Select Room / Location --</option>';
+        allAssetRooms.forEach((r) => {
+            const opt = document.createElement("option");
+            opt.value = r.id;
+            opt.textContent = r.name;
+            formSelect.appendChild(opt);
+        });
+        if (prevVal && assetRoomsMap[prevVal]) formSelect.value = prevVal;
+    }
+
+    if (filterSelect) {
+        const prevFilter = filterSelect.value || "ALL";
+        filterSelect.innerHTML = '<option value="ALL">All Rooms</option>';
+        allAssetRooms.forEach((r) => {
+            const opt = document.createElement("option");
+            opt.value = r.id;
+            opt.textContent = r.name;
+            filterSelect.appendChild(opt);
+        });
+        const unassignedOpt = document.createElement("option");
+        unassignedOpt.value = "UNASSIGNED";
+        unassignedOpt.textContent = "Unassigned";
+        filterSelect.appendChild(unassignedOpt);
+
+        filterSelect.value = (prevFilter === "ALL" || prevFilter === "UNASSIGNED" || assetRoomsMap[prevFilter])
+            ? prevFilter
+            : "ALL";
+    }
+}
+
+function renderAssetRoomsManagerList() {
+    const container = document.getElementById("assetRoomsList");
+    if (!container) return;
+
+    if (allAssetRooms.length === 0) {
+        container.innerHTML = '<p style="color:#888; font-size:13px; margin:0;">No rooms added yet.</p>';
+        return;
+    }
+
+    container.innerHTML = "";
+    allAssetRooms.forEach((r) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; padding:8px 10px; border:1px solid #ddd; border-radius:6px;";
+
+        const label = document.createElement("span");
+        label.textContent = r.name;
+        label.style.cssText = "flex:1; font-weight:600; color:#2b4227; font-size:13px;";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.textContent = "Edit";
+        editBtn.style.cssText = "background:transparent; color:#4a6fa5; border:1px solid #4a6fa5; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;";
+        editBtn.onclick = () => editAssetRoom(r.id, r.name);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.textContent = "Delete";
+        delBtn.style.cssText = "background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:11px;";
+        delBtn.onclick = () => deleteAssetRoom(r.id, r.name);
+
+        row.append(label, editBtn, delBtn);
+        container.appendChild(row);
+    });
+}
+
+function openAssetRoomsModal() {
+    loadAssetRooms();
+    document.getElementById("assetRoomsModal").classList.remove("hidden");
+    setTimeout(() => document.getElementById("newAssetRoomName")?.focus(), 50);
+}
+
+function closeAssetRoomsModal() {
+    const modal = document.getElementById("assetRoomsModal");
+    if (modal) modal.classList.add("hidden");
+}
+
+async function addAssetRoom() {
+    const input = document.getElementById("newAssetRoomName");
+    if (!input) return;
+
+    const rawName = input.value.trim();
+    const name = typeof sanitizeHTML === "function" ? sanitizeHTML(rawName) : rawName.replace(/[<>]/g, "");
+    if (!name) return showToast("Please enter a room name.");
+
+    const exists = allAssetRooms.some((r) => r.name.toLowerCase() === name.toLowerCase());
+    if (exists) return showToast(`"${name}" already exists.`);
+
+    try {
+        const docRef = await db.collection(ASSET_ROOMS_COLLECTION).add({
+            name: name,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        input.value = "";
+        showToast(`Room "${name}" added!`);
+
+        // Auto-select the newly added room if the asset form is open
+        const formSelect = document.getElementById("assetRoom");
+        if (formSelect) setTimeout(() => { formSelect.value = docRef.id; }, 150);
+    } catch (err) {
+        console.error("Error adding asset room:", err);
+        showToast("Failed to add room.");
+    }
+}
+
+async function editAssetRoom(roomId, currentName) {
+    const rawNew = window.hilomPrompt
+        ? await hilomPrompt("Edit room / location name:", currentName)
+        : prompt("Edit room / location name:", currentName);
+    if (!rawNew) return;
+
+    const trimmed = (typeof sanitizeHTML === "function" ? sanitizeHTML(rawNew.trim()) : rawNew.trim().replace(/[<>]/g, ""));
+    if (!trimmed || trimmed === currentName) return;
+
+    const duplicate = allAssetRooms.some((r) => r.id !== roomId && r.name.toLowerCase() === trimmed.toLowerCase());
+    if (duplicate) return showToast(`"${trimmed}" already exists.`);
+
+    try {
+        await db.collection(ASSET_ROOMS_COLLECTION).doc(roomId).update({ name: trimmed });
+
+        // Sync updated room name across all fixed assets assigned to this room
+        const linkedSnap = await db.collection("fixed_assets").where("roomId", "==", roomId).get();
+        if (!linkedSnap.empty) {
+            const batch = db.batch();
+            linkedSnap.forEach((doc) => batch.update(doc.ref, { roomName: trimmed }));
+            await batch.commit();
+        }
+
+        showToast(`Renamed "${currentName}" to "${trimmed}".`);
+    } catch (err) {
+        console.error("Error renaming asset room:", err);
+        showToast("Failed to rename room.");
+    }
+}
+
+async function deleteAssetRoom(roomId, roomName) {
+    const confirmed = window.hilomConfirm
+        ? await hilomConfirm(`Delete "${roomName}" from the room list? Existing assets will remain recorded.`)
+        : confirm(`Delete "${roomName}" from the room list?`);
+    if (!confirmed) return;
+
+    try {
+        await db.collection(ASSET_ROOMS_COLLECTION).doc(roomId).delete();
+        showToast(`Room "${roomName}" deleted.`);
+    } catch (err) {
+        console.error("Error deleting asset room:", err);
+        showToast("Failed to delete room.");
+    }
+}
 
 // Open Modal in Add Mode
 function openAssetModal() {
+    loadAssetRooms();
     resetAssetForm();
     const titleEl = document.getElementById("assetModalTitle");
     if (titleEl) titleEl.innerText = "Add New Fixed Asset";
@@ -504,6 +716,9 @@ async function addAsset() {
     const category = document.getElementById("assetCategory").value;
     const deptEl = document.getElementById("assetDepartment");
     const department = deptEl ? deptEl.value : "General / Shared";
+    const roomEl = document.getElementById("assetRoom");
+    const roomId = roomEl ? roomEl.value : "";
+    const roomName = (roomId && assetRoomsMap[roomId]) ? assetRoomsMap[roomId] : "Unassigned";
     const qty = parseInt(document.getElementById("assetQty").value);
     const cost = parseFloat(document.getElementById("assetCost").value) || 0;
     const date = document.getElementById("assetDate").value;
@@ -517,6 +732,8 @@ async function addAsset() {
         name: name,
         category: category,
         department: department,
+        roomId: roomId || "",
+        roomName: roomName,
         quantity: qty,
         purchaseCost: cost,
         purchaseDate: date,
@@ -536,7 +753,7 @@ async function addAsset() {
                     action: "EDIT_ASSET",
                     tableNo: department,
                     amount: qty * cost,
-                    details: `Updated fixed asset "${name}": Cat [${oldAsset.category || "-"} → ${category}], Dept [${oldAsset.department || "Unassigned"} → ${department}], Qty [${oldAsset.quantity ?? 0} → ${qty}], Cost [₱${(oldAsset.purchaseCost || 0).toFixed(2)} → ₱${cost.toFixed(2)}], Status [${oldAsset.status || "Active"} → ${status}].`
+                    details: `Updated fixed asset "${name}": Cat [${oldAsset.category || "-"} → ${category}], Dept [${oldAsset.department || "Unassigned"} → ${department}], Room [${oldAsset.roomName || "Unassigned"} → ${roomName}], Qty [${oldAsset.quantity ?? 0} → ${qty}], Cost [₱${(oldAsset.purchaseCost || 0).toFixed(2)} → ₱${cost.toFixed(2)}], Status [${oldAsset.status || "Active"} → ${status}].`
                 });
             }
 
@@ -545,7 +762,7 @@ async function addAsset() {
         } else {
             payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
             await db.collection("fixed_assets").add(payload);
-            showToast(`Asset added to ${department} (${category})!`);
+            showToast(`Asset added to ${roomName} (${department})!`);
             closeAssetModal();
         }
     } catch (error) {
@@ -556,6 +773,7 @@ async function addAsset() {
 
 // 1b. Load Existing Asset Into Modal for Editing
 function editAsset(id) {
+    loadAssetRooms();
     const asset = allFixedAssetsData.find(a => a.id === id);
     if (!asset) return showToast("Asset record not found.");
 
@@ -573,6 +791,12 @@ function editAsset(id) {
     if (deptSelect) {
         const hasDept = Array.from(deptSelect.options).some(opt => opt.value === asset.department);
         deptSelect.value = hasDept ? asset.department : "General / Shared";
+    }
+
+    const roomSelect = document.getElementById("assetRoom");
+    if (roomSelect) {
+        const hasRoom = Array.from(roomSelect.options).some(opt => opt.value === asset.roomId);
+        roomSelect.value = hasRoom ? asset.roomId : "";
     }
 
     document.getElementById("assetQty").value = asset.quantity ?? 0;
@@ -608,6 +832,9 @@ function resetAssetForm() {
     document.getElementById("assetDate").value = "";
     document.getElementById("assetSerial").value = "";
 
+    const roomSelect = document.getElementById("assetRoom");
+    if (roomSelect) roomSelect.value = "";
+
     const statusSelect = document.getElementById("assetStatus");
     if (statusSelect) statusSelect.value = "Active";
 
@@ -623,6 +850,8 @@ let assetsListener = null;
 let allFixedAssetsData = [];
 
 function loadAssets() {
+    loadAssetRooms();
+
     if (assetsListener !== null) {
         renderAssetsTable();
         return; // Prevent duplicate listeners
@@ -668,25 +897,42 @@ function getAssetBadgeStyle(colorMap, key) {
     return `background: ${c.bg}; color: ${c.text}; border: 1px solid ${c.border}; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; display: inline-block; white-space: nowrap;`;
 }
 
+function getAssetRoomLabel(data) {
+    if (data.roomId && assetRoomsMap[data.roomId]) return assetRoomsMap[data.roomId];
+    return data.roomName || "Unassigned";
+}
+
 let currentAssetPage = 1;
 const assetsPerPage = 10; // Shows 10 assets per page
 
 function getFilteredAssets() {
-    const filterEl = document.getElementById("assetDeptFilter");
+    const deptFilterEl = document.getElementById("assetDeptFilter");
+    const roomFilterEl = document.getElementById("assetRoomFilter");
     const searchEl = document.getElementById("assetSearchInput");
-    const activeDept = filterEl ? filterEl.value : "ALL";
+
+    const activeDept = deptFilterEl ? deptFilterEl.value : "ALL";
+    const activeRoom = roomFilterEl ? roomFilterEl.value : "ALL";
     const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : "";
 
     return allFixedAssetsData.filter(data => {
         const dept = data.department || "Unassigned";
+        const roomLabel = getAssetRoomLabel(data);
         const matchesDept = activeDept === "ALL" || dept === activeDept;
         if (!matchesDept) return false;
+
+        if (activeRoom === "UNASSIGNED") {
+            if (data.roomId && assetRoomsMap[data.roomId]) return false;
+            if (!data.roomId && data.roomName && data.roomName !== "Unassigned") return false;
+        } else if (activeRoom !== "ALL") {
+            if (data.roomId !== activeRoom) return false;
+        }
 
         if (!searchTerm) return true;
         return (
             String(data.name || "").toLowerCase().includes(searchTerm) ||
             String(data.category || "").toLowerCase().includes(searchTerm) ||
             String(dept).toLowerCase().includes(searchTerm) ||
+            String(roomLabel).toLowerCase().includes(searchTerm) ||
             String(data.serialNumber || "").toLowerCase().includes(searchTerm) ||
             String(data.status || "").toLowerCase().includes(searchTerm)
         );
@@ -713,7 +959,7 @@ function renderAssetsTable(page = currentAssetPage) {
             : (activeDept === "ALL"
                 ? "No assets recorded yet."
                 : `No assets recorded under ${escapeInvHTML(activeDept)}.`);
-        list.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #888; padding: 15px;">${emptyMsg}</td></tr>`;
+        list.innerHTML = `<tr><td colspan="10" style="text-align: center; color: #888; padding: 15px;">${emptyMsg}</td></tr>`;
         document.getElementById("assetMetricTotalUnits").innerText = "0";
         document.getElementById("assetMetricTotalValuation").innerText = "₱0.00";
         document.getElementById("assetMetricActiveUnits").innerText = "0";
@@ -723,7 +969,7 @@ function renderAssetsTable(page = currentAssetPage) {
         return;
     }
 
-    // 1. Compute metrics across ALL filtered assets (not just the current page)
+    // 1. Compute metrics across ALL filtered assets
     let totalUnits = 0;
     let totalValuation = 0;
     let activeUnits = 0;
@@ -758,16 +1004,22 @@ function renderAssetsTable(page = currentAssetPage) {
         const itemTotalCost = cost * qty;
         const status = data.status || "Active";
         const department = data.department || "Unassigned";
+        const roomLabel = getAssetRoomLabel(data);
 
         let statusColor = "#557a46"; let bgStatus = "#e8f5e9";
         if (status === "Maintenance") { statusColor = "#d4a373"; bgStatus = "#fff3cd"; }
         else if (status === "Disposed") { statusColor = "#bd4b4b"; bgStatus = "#ffebee"; }
+
+        const roomBadgeStyle = roomLabel === "Unassigned"
+            ? "background:#f5f5f5; color:#757575; border:1px solid #e0e0e0; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:bold; display:inline-block; white-space:nowrap;"
+            : "background:#f4ebe1; color:#8c5d3a; border:1px solid #d4a373; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:bold; display:inline-block; white-space:nowrap;";
 
         list.innerHTML += `
             <tr style="border-bottom: 1px solid #eee;">
                 <td style="padding: 10px; font-weight: bold; color: #333;">${escapeInvHTML(data.name)}</td>
                 <td style="padding: 10px;"><span style="${getAssetBadgeStyle(window.ASSET_CATEGORY_COLORS, data.category)}">${escapeInvHTML(data.category)}</span></td>
                 <td style="padding: 10px;"><span style="${getAssetBadgeStyle(window.ASSET_DEPT_COLORS, department)}">${escapeInvHTML(department)}</span></td>
+                <td style="padding: 10px;"><span style="${roomBadgeStyle}">${escapeInvHTML(roomLabel)}</span></td>
                 <td style="padding: 10px; font-weight: bold; font-size: 15px; color: #2b4227;">${qty}</td>
                 <td style="padding: 10px; color: #555;">₱${cost.toFixed(2)}<br><small style="color:#888;">(Tot: ₱${itemTotalCost.toFixed(2)})</small></td>
                 <td style="padding: 10px; color: #888; font-family: monospace;">${escapeInvHTML(data.serialNumber || "-")}</td>
@@ -799,7 +1051,6 @@ function renderAssetsTable(page = currentAssetPage) {
     }
 }
 
-
 // 3. Update Quantity
 async function updateAssetQty(id, currentQty, change) {
     const newQty = currentQty + change;
@@ -827,7 +1078,7 @@ async function deleteAsset(id) {
                     action: "DELETE_ASSET",
                     tableNo: assetObj ? (assetObj.department || "Fixed Assets") : "Fixed Assets",
                     amount: assetObj ? ((assetObj.quantity || 0) * (assetObj.purchaseCost || 0)) : 0,
-                    details: `Removed fixed asset: ${assetObj ? `${assetObj.name} (${assetObj.category}, Qty ${assetObj.quantity || 0})` : id}`
+                    details: `Removed fixed asset: ${assetObj ? `${assetObj.name} (${assetObj.category}, Room: ${getAssetRoomLabel(assetObj)}, Qty ${assetObj.quantity || 0})` : id}`
                 });
             }
             showToast("Asset removed.");
@@ -837,10 +1088,12 @@ async function deleteAsset(id) {
     }
 }
 
-// 5. Print Asset Inventory & Valuation Report (Respects Department Filter)
+// 5. Print Asset Inventory & Valuation Report (Respects Department & Room Filters)
 function printAssetReport() {
-    const filterEl = document.getElementById("assetDeptFilter");
-    const activeDept = filterEl ? filterEl.value : "ALL";
+    const deptFilterEl = document.getElementById("assetDeptFilter");
+    const roomFilterEl = document.getElementById("assetRoomFilter");
+    const activeDept = deptFilterEl ? deptFilterEl.value : "ALL";
+    const activeRoom = roomFilterEl ? roomFilterEl.value : "ALL";
     const itemsToPrint = getFilteredAssets();
 
     if (itemsToPrint.length === 0) return showToast("No asset data available to print.");
@@ -853,12 +1106,14 @@ function printAssetReport() {
         let subtotal = (item.quantity || 0) * (item.purchaseCost || 0);
         totalVal += subtotal;
         totalUnits += (item.quantity || 0);
+        const roomLabel = getAssetRoomLabel(item);
 
         tableRows += `
             <tr>
                 <td style="border: 1px solid #ccc; padding: 8px;"><b>${escapeInvHTML(item.name)}</b></td>
-               <td style="border: 1px solid #ccc; padding: 8px;"><span style="${getAssetBadgeStyle(window.ASSET_CATEGORY_COLORS, item.category)} -webkit-print-color-adjust: exact; print-color-adjust: exact;">${escapeInvHTML(item.category)}</span></td>
+                <td style="border: 1px solid #ccc; padding: 8px;"><span style="${getAssetBadgeStyle(window.ASSET_CATEGORY_COLORS, item.category)} -webkit-print-color-adjust: exact; print-color-adjust: exact;">${escapeInvHTML(item.category)}</span></td>
                 <td style="border: 1px solid #ccc; padding: 8px;"><span style="${getAssetBadgeStyle(window.ASSET_DEPT_COLORS, item.department || "Unassigned")} -webkit-print-color-adjust: exact; print-color-adjust: exact;">${escapeInvHTML(item.department || "Unassigned")}</span></td>
+                <td style="border: 1px solid #ccc; padding: 8px;">${escapeInvHTML(roomLabel)}</td>
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: center;">${item.quantity || 0}</td>
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: right;">₱${(item.purchaseCost || 0).toFixed(2)}</td>
                 <td style="border: 1px solid #ccc; padding: 8px; text-align: right;">₱${subtotal.toFixed(2)}</td>
@@ -869,8 +1124,11 @@ function printAssetReport() {
     });
 
     const deptSubtitle = activeDept === "ALL" ? "All Departments" : `Department: ${escapeInvHTML(activeDept)}`;
+    const roomSubtitle = activeRoom === "ALL"
+        ? "All Rooms"
+        : (activeRoom === "UNASSIGNED" ? "Room: Unassigned" : `Room: ${escapeInvHTML(assetRoomsMap[activeRoom] || "Selected Room")}`);
 
-    const printWin = window.open('', '_blank', 'width=950,height=700');
+    const printWin = window.open('', '_blank', 'width=1000,height=700');
     printWin.document.write(`
         <html>
         <head>
@@ -886,7 +1144,7 @@ function printAssetReport() {
         <body>
             <div style="border-bottom: 2px solid #2b4227; padding-bottom: 10px; margin-bottom: 20px;">
                 <h2>HILOM RESORT - FIXED ASSETS REGISTER & VALUATION</h2>
-                <h4>${deptSubtitle} &nbsp;|&nbsp; Generated on: ${new Date().toLocaleString()}</h4>
+                <h4>${deptSubtitle} &nbsp;|&nbsp; ${roomSubtitle} &nbsp;|&nbsp; Generated on: ${new Date().toLocaleString()}</h4>
             </div>
             <table>
                 <thead>
@@ -894,6 +1152,7 @@ function printAssetReport() {
                         <th>Asset Name</th>
                         <th>Category</th>
                         <th>Department</th>
+                        <th>Room / Location</th>
                         <th style="text-align: center;">Qty</th>
                         <th style="text-align: right;">Unit Cost</th>
                         <th style="text-align: right;">Total Value</th>
