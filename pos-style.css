@@ -1,26 +1,34 @@
 /* --- HILOM THEME (EARTHY GREENS & BROWNS) --- */
-body { 
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-    background-color: #f4f6f4; 
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f4f6f4;
     color: #333;
-    margin: 0; 
+    margin: 0;
     padding: 0;
+    width: 100%;
+    max-width: 100vw;
     height: 100vh;
     height: 100dvh;
-    overflow: hidden; 
+    overflow: hidden;
 }
 
 /* =========================================
-   1. DESKTOP DASHBOARD & SIDEBAR (Default)
+   1. DESKTOP & IPAD LANDSCAPE SHELL (> 900px)
    ========================================= */
-.dashboard-layout { 
-    display: flex; 
-    height: 100vh; 
+.dashboard-layout {
+    display: flex;
+    height: 100vh;
     height: 100dvh;
-    width: 100vw; 
+    width: 100vw;
+    max-width: 100vw;
+    overflow: hidden;
 }
 
-/* Strictly hidden on desktop (>1024px) so it never takes up screen width */
+/* Hidden on Desktop & iPad Landscape; shown on Portrait Tablet & Mobile */
 .mobile-menu-btn {
     display: none !important;
     background: #2b4227;
@@ -31,157 +39,222 @@ body {
     font-weight: bold;
     text-align: left;
     width: 100%;
-    box-sizing: border-box;
     cursor: pointer;
     z-index: 1000;
     box-shadow: 0 2px 5px rgba(0,0,0,0.2);
 }
 
 .sidebar {
-    width: 250px;
+    width: clamp(185px, 17vw, 240px);
+    min-width: clamp(185px, 17vw, 240px);
     flex-shrink: 0;
-    background: #2b4227; 
+    background: #2b4227;
     color: white;
     display: flex;
     flex-direction: column;
-    padding: 20px 0;
+    padding: 16px 0;
     box-shadow: 2px 0 10px rgba(0,0,0,0.15);
     z-index: 10;
     overflow-y: auto;
 }
 
-.sidebar-header { 
-    text-align: center; 
-    font-size: 24px; 
-    font-weight: bold; 
-    padding: 0 20px 20px 20px; 
-    border-bottom: 1px solid #3c5e38; 
-    margin-bottom: 20px; 
+.sidebar-header {
+    text-align: center;
+    font-size: clamp(18px, 1.6vw, 23px);
+    font-weight: bold;
+    padding: 0 16px 14px 16px;
+    border-bottom: 1px solid #3c5e38;
+    margin-bottom: 14px;
     letter-spacing: 1px;
+}
+
+.sidebar-header img {
+    width: min(175px, 85%) !important;
+    height: auto;
+    margin: 0 auto 8px auto !important;
 }
 
 .nav-btn {
     background: transparent;
     color: #ecf0f1;
     text-align: left;
-    padding: 15px 25px;
+    padding: 12px 18px;
     border-radius: 0;
-    font-size: 16px;
+    font-size: clamp(13px, 1.1vw, 15px);
     font-weight: 500;
     border-left: 5px solid transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-.nav-btn:hover { background: #3c5e38; color: white; } 
-.nav-btn.active { background: #3c5e38; border-left: 5px solid #d4a373; font-weight: bold; } 
+.nav-btn:hover { background: #3c5e38; color: white; }
+.nav-btn.active { background: #3c5e38; border-left: 5px solid #d4a373; font-weight: bold; }
 .logout-nav { margin-top: auto; color: #ff9f43; }
 .logout-nav:hover { background: #8c5d3a; color: white; }
 
 .main-content {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
     overflow-y: auto;
-    padding: 30px;
+    overflow-x: hidden;
+    padding: clamp(12px, 1.8vw, 24px);
     background: #f4f6f4;
-    box-sizing: border-box;
 }
 
-.view-section { display: none; }
-.view-section.active { display: block; animation: fadeIn 0.4s ease; }
-
-.card { 
-    background: white; 
-    border-radius: 12px; 
-    padding: 25px; 
-    box-shadow: 0 4px 15px rgba(0,0,0,0.05); 
-    margin-bottom: 25px; 
-    animation: fadeIn 0.3s ease-in-out; 
+.view-section {
+    display: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
 }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.view-section.active {
+    display: block;
+    animation: fadeIn 0.3s ease;
+}
 
-h2 { margin-top: 0; color: #2b4227; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; }
-h3 { color: #555; border-bottom: 1px dashed #ccc; padding-bottom: 5px; margin-top: 20px;}
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: clamp(14px, 1.6vw, 22px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    margin-bottom: 18px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto; /* Contains wide tables inside their card */
+    animation: fadeIn 0.25s ease-in-out;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
-input, select { padding: 10px; margin-right: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; outline: none; box-sizing: border-box; }
+h2 { margin-top: 0; color: #2b4227; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; font-size: clamp(18px, 1.6vw, 22px); }
+h3 { color: #555; border-bottom: 1px dashed #ccc; padding-bottom: 5px; margin-top: 16px; }
+
+input, select { padding: 9px 10px; margin-right: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 6px; outline: none; }
 input:focus, select:focus { border-color: #557a46; }
 
-button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
-button:active { transform: scale(0.95); }
+button { padding: 9px 14px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
+button:active { transform: scale(0.96); }
 
 /* Themed Action Buttons */
-.add-btn { background-color: #557a46; color: white; } 
-.save-btn { background-color: #8c5d3a; color: white; } 
-.warn-btn { background-color: #d4a373; color: #333; } 
-.delete-btn { background-color: #bd4b4b; color: white; padding: 6px 12px; font-size: 12px;} 
+.add-btn { background-color: #557a46; color: white; }
+.save-btn { background-color: #8c5d3a; color: white; }
+.warn-btn { background-color: #d4a373; color: #333; }
+.delete-btn { background-color: #bd4b4b; color: white; padding: 6px 12px; font-size: 12px; }
 
-/* POS Layout */
-.pos-container { display: flex; gap: 20px; align-items: flex-start; }
-.menu-section { flex: 2; }
-.sidebar-section { flex: 1; display: flex; flex-direction: column; gap: 20px; }
-
-.cart-card { background: #fcfbf8; border: 2px solid #8c5d3a; } 
-.active-tables-card { background: #f0f4f0; border: 2px solid #557a46; } 
-
-.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
-.menu-item-container { position: relative; display: flex; flex-direction: column; }
-
-/* Themed Menu Buttons */
-.order-btn { 
-    background: linear-gradient(135deg, #6c8a58, #4a6839); 
-    color: white; 
-    font-size: 14px; 
-    padding: 15px 10px; 
-    border-radius: 8px; 
-    flex-grow: 1; 
-    box-shadow: 0 4px 10px rgba(74, 104, 57, 0.2);
+/* =========================================
+   2. FLUID POS & DASHBOARD GRIDS
+   ========================================= */
+.pos-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 30vw, 370px);
+    gap: 16px;
+    align-items: start;
 }
-.order-btn:hover { opacity: 0.9; transform: translateY(-2px); box-shadow: 0 6px 15px rgba(74, 104, 57, 0.4); }
+.menu-section,
+.sidebar-section {
+    min-width: 0;
+    width: 100%;
+}
+.sidebar-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
 
-.menu-actions { position: absolute; top: -10px; right: -10px; display: flex; gap: 5px; }
+.cart-card { background: #fcfbf8; border: 2px solid #8c5d3a; }
+.active-tables-card { background: #f0f4f0; border: 2px solid #557a46; }
 
-.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+#menuGridContainer {
+    min-height: 55vh;
+}
+#menuGridContainer > div,
+.menu-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)) !important;
+    gap: 10px !important;
+    margin-top: 10px;
+    width: 100%;
+}
+#menuGridContainer > div > div,
+#menuGridContainer > div > button:not([onclick*="edit"]):not([onclick*="delete"]) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: unset !important;
+}
+
 .menu-item-container { position: relative; display: flex; flex-direction: column; }
 
 .menu-card-media {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  background: #f3f4f6;
-  overflow: hidden;
-  border-radius: 10px 10px 0 0;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #f3f4f6;
+    overflow: hidden;
+    border-radius: 10px 10px 0 0;
 }
+.menu-card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.menu-card-fallback { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 1.75rem; }
+.menu-card-fallback.is-hidden { display: none; }
 
-.menu-card-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.menu-card-fallback {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-}
-
-.menu-card-fallback.is-hidden {
-  display: none;
-}
-
-/* Themed Menu Buttons */
-.order-btn { 
-    background: linear-gradient(135deg, #6c8a58, #4a6839); 
-    color: white; 
-    font-size: 14px; 
-    padding: 15px 10px; 
-    border-radius: 8px; 
-    flex-grow: 1; 
+.order-btn {
+    background: linear-gradient(135deg, #6c8a58, #4a6839);
+    color: white;
+    font-size: 13.5px;
+    padding: 12px 10px;
+    border-radius: 8px;
+    flex-grow: 1;
     box-shadow: 0 4px 10px rgba(74, 104, 57, 0.2);
 }
-.action-circle { border-radius: 50%; width: 28px; height: 28px; padding: 0; font-size: 12px; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);}
+.order-btn:hover { opacity: 0.92; transform: translateY(-2px); box-shadow: 0 6px 15px rgba(74, 104, 57, 0.35); }
 
-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #e0e5e0; }
-th { background-color: #e9ece9; color: #555; font-size: 12px;}
+.menu-actions { position: absolute; top: -8px; right: -8px; display: flex; gap: 5px; }
+.action-circle { border-radius: 50%; width: 28px; height: 28px; padding: 0; font-size: 12px; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+
+/* Metric Dashboards (Assets, Menu, Sales) */
+.profit-dashboard {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)) !important;
+    gap: 10px !important;
+    background: #e9ece9;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+}
+.profit-dashboard > div { min-width: 0 !important; }
+.profit-dashboard span { font-size: clamp(16px, 1.5vw, 22px) !important; word-break: break-word; }
+
+/* Other Card Grids */
+#roomRackContainer.pms-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
+    gap: 12px !important;
+    max-height: 50dvh !important;
+}
+#adminMenuGridContainer {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
+    gap: 12px !important;
+}
+#amenityRoomSummaryContainer {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important;
+    gap: 10px !important;
+}
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: clamp(12px, 1vw, 13.5px); }
+th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #e0e5e0; vertical-align: top; }
+th { background-color: #e9ece9; color: #555; font-size: 12px; }
+
+#auditLogView table { min-width: 720px; }
+#auditLogView th:last-child,
+#auditLogView td:last-child {
+    min-width: 250px;
+    white-space: normal !important;
+    word-break: break-word;
+}
 
 /* Status Badges */
 .status-low { background-color: #ffeaa7; color: #d63031; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
@@ -192,161 +265,165 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
 /* Payment Method Badges */
 .badge-method { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; display: inline-block; border: 1px solid transparent; }
 .method-Cash { background: #f8f9fa; color: #333; border-color: #ccc; }
-.method-GCash { background: #005ce6; color: white; border-color: #004bb5; } 
+.method-GCash { background: #005ce6; color: white; border-color: #004bb5; }
 .method-Maya { background: #28a745; color: white; border-color: #1e7e34; }
 
 /* Cart Styles */
-.cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; padding: 10px 0; }
-.cart-item-title { font-weight: bold; font-size: 15px; }
-.cart-controls button { padding: 5px 10px; font-size: 14px; background: #e0e5e0; color: #333; }
-.cart-total { font-size: 20px; font-weight: bold; text-align: right; margin-top: 15px; border-top: 2px solid #ccc; padding-top: 10px; }
-.checkout-btn { width: 100%; background: #557a46; color: white; font-size: 18px; padding: 15px; margin-top: 15px; }
+.cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; padding: 8px 0; }
+.cart-item-title { font-weight: bold; font-size: 14px; }
+.cart-controls button { padding: 5px 10px; font-size: 13px; background: #e0e5e0; color: #333; }
+.cart-total { font-size: 19px; font-weight: bold; text-align: right; margin-top: 12px; border-top: 2px solid #ccc; padding-top: 10px; }
+.checkout-btn { width: 100%; background: #557a46; color: white; font-size: 16px; padding: 13px; margin-top: 12px; }
 
 /* VISUAL TABLE MAP STYLES */
-.table-map-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
-.map-table { height: 60px; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; transition: transform 0.1s ease-in-out; }
-.map-table:hover { transform: scale(1.05); }
+.table-map-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.map-table { height: 56px; border-radius: 8px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; transition: transform 0.1s ease-in-out; }
+.map-table:hover { transform: scale(1.04); }
 .map-table.empty { background: #d1ebd1; border: 2px dashed #557a46; color: #2b4227; }
 .map-table.occupied { background: #fcfbf8; border: 2px solid #d4a373; box-shadow: 0 2px 8px rgba(212, 163, 115, 0.4); }
+.table-item { background: white; border-radius: 8px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: 1px solid #e0e5e0; }
 
-.table-item { background: white; border-radius: 8px; padding: 15px; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: 1px solid #e0e5e0;}
-
-/* Modals (Billing & PIN) - Widened & Clean Button Grid on Desktop & Mobile */
-.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 1000; }
-.modal-content { 
-    background: white; 
-    padding: 25px; 
-    border-radius: 12px; 
-    width: 440px; 
-    max-width: 92vw;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-sizing: border-box;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+/* =========================================
+   3. MODALS (FIT IN ONE VIEWPORT)
+   ========================================= */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    z-index: 1000;
 }
-.bill-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 15px;}
-.bill-total { font-size: 22px; font-weight: bold; border-top: 2px solid #e0e5e0; padding-top: 10px; margin-top: 10px; display: flex; justify-content: space-between;}
-.discount-row { display: flex; align-items: center; margin: 15px 0 5px 0; padding: 10px; background: #fff3cd; border-radius: 6px; border: 1px solid #ffeeba; color: #856404; font-weight: bold; cursor: pointer; }
+.modal-content {
+    background: white;
+    padding: 22px;
+    border-radius: 12px;
+    width: 440px;
+    max-width: min(560px, calc(100vw - 24px));
+    max-height: 92dvh;
+    overflow-y: auto;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+}
+.bill-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 15px; }
+.bill-total { font-size: 21px; font-weight: bold; border-top: 2px solid #e0e5e0; padding-top: 10px; margin-top: 10px; display: flex; justify-content: space-between; }
+.discount-row { display: flex; align-items: center; margin: 12px 0 5px 0; padding: 10px; background: #fff3cd; border-radius: 6px; border: 1px solid #ffeeba; color: #856404; font-weight: bold; cursor: pointer; }
 
-/* Clean Modal Action Button Layout */
-.modal-content div[style*="display: flex"] {
+/* Scoped strictly to #billingModal so other modals' flex rows stay intact */
+#billingModal .modal-content div[style*="display: flex"] {
     display: flex !important;
     flex-wrap: wrap !important;
     gap: 8px !important;
     width: 100% !important;
 }
-
-/* Default: 4 equal buttons per row (Bill, Invoice, Pay, Cancel) */
-.modal-content div[style*="display: flex"] > button {
+#billingModal .modal-content div[style*="display: flex"] > button {
     flex: 1 1 calc(25% - 8px) !important;
     min-width: 70px !important;
-    max-width: none !important;
     width: auto !important;
     margin: 0 !important;
     padding: 10px 8px !important;
     font-size: 13px !important;
     text-align: center !important;
 }
-
-/* Row 1 Left: Split button takes 28% width */
-.modal-content div[style*="display: flex"] > button:first-child {
+#billingModal .modal-content div[style*="display: flex"] > button:first-child {
     flex: 1 1 calc(28% - 8px) !important;
 }
-
-/* Row 1 Right: Add Additional Order button takes remaining 72% width */
-.modal-content button[onclick*="addMoreToActiveTable"] {
+#billingModal .modal-content button[onclick*="addMoreToActiveTable"] {
     flex: 1 1 calc(72% - 8px) !important;
 }
-
-/* Row 3: Void Complete Table spans 100% full width */
-.modal-content button[onclick*="secureVoidActiveTableModal"],
-.modal-content button[onclick*="voidActiveTableModal"] {
+#billingModal .modal-content button[onclick*="secureVoidActiveTableModal"],
+#billingModal .modal-content button[onclick*="voidActiveTableModal"] {
     flex: 1 1 100% !important;
     width: 100% !important;
-    max-width: none !important;
     margin-top: 8px !important;
 }
 
-.pin-input { font-size: 24px; text-align: center; letter-spacing: 15px; width: 120px; padding: 10px; border-radius: 8px; border: 2px solid #ccc; margin: 15px 0;}
+.pin-input { font-size: 24px; text-align: center; letter-spacing: 15px; width: 120px; padding: 10px; border-radius: 8px; border: 2px solid #ccc; margin: 15px 0; }
 .pin-input:focus { border-color: #557a46; outline: none; }
-
 .ingredient-row { display: flex; gap: 10px; margin-bottom: 5px; }
-.profit-dashboard { display: flex; gap: 10px; background: #e9ece9; padding: 15px; border-radius: 8px; margin-bottom: 15px; flex-wrap: wrap;}
 
-#toast { visibility: hidden; min-width: 250px; background-color: #2b4227; color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 1000; right: 30px; bottom: 30px; font-size: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);}
-#toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
-@keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
-@keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+#toast { visibility: hidden; min-width: 240px; max-width: calc(100vw - 32px); background-color: #2b4227; color: #fff; text-align: center; border-radius: 8px; padding: 14px 18px; position: fixed; z-index: 9999; right: 20px; bottom: 20px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+#toast.show { visibility: visible; animation: fadein 0.4s, fadeout 0.4s 2.5s; }
+@keyframes fadein { from { bottom: 0; opacity: 0; } to { bottom: 20px; opacity: 1; } }
+@keyframes fadeout { from { bottom: 20px; opacity: 1; } to { bottom: 0; opacity: 0; } }
 
-/* Login Card (Clean Centered Layout on Desktop & Mobile) */
+/* Login Card */
 #loginScreen {
     max-width: 380px;
     width: calc(100% - 32px);
-    margin: 80px auto;
+    margin: 60px auto;
     text-align: center;
-    padding: 36px 28px;
-    box-sizing: border-box;
+    padding: 32px 26px;
 }
 #loginScreen input,
-#loginScreen button {
-    width: 100%;
-    margin-right: 0;
-    box-sizing: border-box;
-}
+#loginScreen button { width: 100%; margin-right: 0; }
 
-/* --- ADVANCED DIGITAL RECEIPT ANIMATIONS --- */
+/* Digital Receipt Animations */
 .animate-slide-out { animation: receiptSlideOut 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
-@keyframes receiptSlideOut {
-    0% { transform: translateY(-100%); }
-    100% { transform: translateY(0); }
-}
+@keyframes receiptSlideOut { 0% { transform: translateY(-100%); } 100% { transform: translateY(0); } }
 .animate-tear-off { animation: receiptTearOff 0.8s ease-in forwards; }
-@keyframes receiptTearOff {
-    0% { transform: translateY(0) rotate(0); opacity: 1; }
-    100% { transform: translateY(100vh) rotate(15deg); opacity: 0; }
-}
+@keyframes receiptTearOff { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(100vh) rotate(15deg); opacity: 0; } }
 
-/* --- PAGINATION STYLES --- */
-.pagination-controls { display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 20px; }
+/* Pagination */
+.pagination-controls { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
 .page-btn { padding: 6px 14px; background: #e0e5e0; color: #333; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: bold; transition: background 0.2s; }
 .page-btn:hover:not(:disabled) { background: #c8dac8; }
 .page-btn:disabled { background: #f4f6f4; color: #bbb; cursor: not-allowed; transform: none; }
-.page-info { font-size: 14px; font-weight: bold; color: #555; }
+.page-info { font-size: 13px; font-weight: bold; color: #555; }
 
-/* --- RECEIPT FORMATTING (Applies to Screen & Paper) --- */
-.receipt-logo {
-    width: 200px;
-    max-width: 100%;
-    height: auto;
-    margin: 0 auto 8px auto;
-    display: block;
-    filter: grayscale(100%);
-}
+/* Receipt Formatting */
+.receipt-logo { width: 200px; max-width: 100%; height: auto; margin: 0 auto 8px auto; display: block; filter: grayscale(100%); }
 .receipt-header { text-align: center; border-bottom: 1px dashed black; padding-bottom: 10px; margin-bottom: 10px; font-weight: bold; font-size: 16px; }
-.receipt-item { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px;}
+.receipt-item { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 14px; }
 .receipt-footer { border-top: 1px dashed black; padding-top: 10px; margin-top: 10px; text-align: center; }
 
+/* =========================================
+   4. IPAD LANDSCAPE TUNING (901px – 1180px)
+   ========================================= */
+@media screen and (max-width: 1180px) and (min-width: 901px) {
+    .sidebar {
+        width: 185px;
+        min-width: 185px;
+    }
+    .main-content {
+        padding: 14px;
+    }
+    .pos-container {
+        grid-template-columns: minmax(0, 1fr) 295px;
+        gap: 12px;
+    }
+    #menuGridContainer > div,
+    .menu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)) !important;
+        gap: 8px !important;
+    }
+    #inventoryView > .no-print button,
+    #salesView > .no-print button {
+        padding: 9px 8px !important;
+        font-size: 13px !important;
+    }
+}
 
 /* =========================================
-   2. IPAD & MOBILE OVERRIDES (<= 1024px)
+   5. IPAD PORTRAIT & MOBILE (<= 900px)
    ========================================= */
-@media screen and (max-width: 1024px) {
+@media screen and (max-width: 900px) {
     #loginScreen {
-        margin: 40px auto;
-        max-height: calc(100dvh - 80px);
+        margin: 36px auto;
+        max-height: calc(100dvh - 72px);
         overflow-y: auto;
     }
 
-    /* Notice :not(.hidden) so the dashboard NEVER peeks out on the login screen */
     .dashboard-layout:not(.hidden) {
         flex-direction: column !important;
-        height: 100vh !important;
         height: 100dvh !important;
         display: flex !important;
         overflow: hidden;
     }
 
-    /* Show top hamburger bar only when dashboard is visible on tablet/mobile */
     .dashboard-layout:not(.hidden) .mobile-menu-btn:not(.hidden) {
         display: flex !important;
         align-items: center;
@@ -355,260 +432,139 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
         flex-shrink: 0;
     }
 
-    /* Sliding off-canvas sidebar */
+    /* Off-canvas sliding sidebar */
     .sidebar {
         position: fixed !important;
         top: 50px;
         left: -260px;
-        width: 250px !important;
-        height: calc(100vh - 50px) !important;
+        width: 245px !important;
+        min-width: 245px !important;
         height: calc(100dvh - 50px) !important;
         background: #2b4227;
         z-index: 999;
-        transition: left 0.3s ease-in-out;
+        transition: left 0.25s ease-in-out;
         box-shadow: 4px 0 10px rgba(0,0,0,0.3);
-        display: flex !important;
-        flex-direction: column !important;
-        padding: 10px 0 40px 0 !important;
+        padding: 10px 0 36px 0 !important;
         overflow-y: auto !important;
     }
     .sidebar.active { left: 0; }
 
-    .sidebar-header img {
-        width: 190px !important;
-        max-width: 100% !important;
-        margin-bottom: 8px !important;
-    }
-
-    /* Main content fills remaining screen height and scrolls */
     .main-content {
-        padding: 15px !important;
-        height: calc(100vh - 50px) !important;
+        padding: 12px !important;
         height: calc(100dvh - 50px) !important;
         overflow-y: auto !important;
     }
 
-    /* Stack POS Menu and Cart */
     .pos-container {
-        flex-direction: column !important;
-    }
-    .menu-section, .sidebar-section {
-        width: 100% !important;
-        flex: auto !important;
+        grid-template-columns: 1fr !important;
     }
 
-    /* Auto-Adjusting Grids */
-    .pms-grid, .grid-layout {
-        display: grid !important;
-        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
-        gap: 12px !important;
-    }
-    .table-map-grid {
-        display: grid !important;
-        grid-template-columns: repeat(3, 1fr) !important;
-        gap: 10px !important;
-    }
-    .menu-grid {
-        display: grid !important;
-        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important;
-        gap: 10px !important;
-    }
-
-    .order-btn {
-        min-height: 85px !important;
-        display: flex !important;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        padding: 10px !important;
-    }
-
-    .action-circle {
-        width: 30px !important;
-        height: 30px !important;
+    #inventoryView > .no-print button,
+    #salesView > .no-print button {
+        padding: 9px 8px !important;
         font-size: 13px !important;
+        min-width: 130px;
     }
 
-    table {
-        display: block;
-        width: 100%;
-        overflow-x: auto;
-        white-space: nowrap;
-    }
+    #timeClockView { padding: 4px !important; }
 }
 
+/* Small Mobile Phones (<= 600px) */
+@media screen and (max-width: 600px) {
+    #menuGridContainer > div,
+    .menu-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+    #roomRackContainer.pms-grid,
+    #adminMenuGridContainer,
+    #kitchenBoard.kds-grid,
+    #amenityRoomSummaryContainer {
+        grid-template-columns: 1fr !important;
+    }
+    .profit-dashboard {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .modal-content div[style*="grid-template-columns: 1fr 1fr"] {
+        grid-template-columns: 1fr !important;
+    }
+}
 
 /* =======================================================
-   3. ADVANCED KITCHEN KDS STYLES
+   6. ADVANCED KITCHEN KDS STYLES
    ======================================================= */
-.kds-grid { 
-    display: grid; 
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); 
-    gap: 20px; 
+#kitchenView {
+    margin: calc(-1 * clamp(12px, 1.8vw, 24px)) !important;
+    min-height: 100%;
+}
+.kds-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
     align-items: flex-start;
 }
-
-.kds-card { 
-    background: #1e1e1e; 
-    border-radius: 12px; 
+.kds-card {
+    background: #1e1e1e;
+    border-radius: 12px;
     border-top: 6px solid #55efc4;
-    display: flex; 
-    flex-direction: column; 
-    overflow: hidden; 
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     box-shadow: 0 8px 20px rgba(0,0,0,0.3);
     transition: transform 0.2s ease;
 }
-
 .kds-card.warning { border-top: 6px solid #fdcb6e; }
 .kds-card.urgent { border-top: 6px solid #ff7675; animation: pulse-border 2s infinite; }
-
-@keyframes pulse-border { 
-    0% { box-shadow: 0 0 0 0 rgba(255, 118, 117, 0.4); } 
-    70% { box-shadow: 0 0 0 10px rgba(255, 118, 117, 0); } 
-    100% { box-shadow: 0 0 0 0 rgba(255, 118, 117, 0); } 
+@keyframes pulse-border {
+    0% { box-shadow: 0 0 0 0 rgba(255, 118, 117, 0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(255, 118, 117, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 118, 117, 0); }
 }
-
-.kds-card.served { 
-    border-top: 6px solid #2d3436; 
-    opacity: 0.4; 
-    filter: grayscale(100%); 
-}
-
-.kds-header { 
-    background: #2d3436; 
-    padding: 15px 20px; 
-    display: flex; 
-    justify-content: space-between; 
-    align-items: center; 
-    border-bottom: 1px solid #444; 
-}
-
-.kds-header strong { 
-    font-size: 22px; 
-    font-weight: 800; 
-    color: #fff; 
-    letter-spacing: 1px; 
-}
-
-.kds-time { 
-    font-size: 14px; 
-    color: #b2bec3; 
-    font-weight: 600; 
-    background: rgba(0,0,0,0.3); 
-    padding: 5px 10px; 
-    border-radius: 6px; 
-}
-
-.kds-body { 
-    padding: 0; 
-    flex-grow: 1; 
-    color: #dfe6e9; 
-    max-height: 400px; 
-    overflow-y: auto; 
-}
-
-.kds-item { 
-    font-size: 18px; 
-    padding: 15px 20px; 
-    border-bottom: 1px solid #2a2a2a;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
+.kds-card.served { border-top: 6px solid #2d3436; opacity: 0.4; filter: grayscale(100%); }
+.kds-header { background: #2d3436; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; }
+.kds-header strong { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 1px; }
+.kds-time { font-size: 13px; color: #b2bec3; font-weight: 600; background: rgba(0,0,0,0.3); padding: 4px 9px; border-radius: 6px; }
+.kds-body { padding: 0; flex-grow: 1; color: #dfe6e9; max-height: 400px; overflow-y: auto; }
+.kds-item { font-size: 16px; padding: 12px 18px; border-bottom: 1px solid #2a2a2a; display: flex; flex-direction: column; gap: 6px; }
 .kds-item:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
-
-.kds-item-main { 
-    display: flex; 
-    align-items: flex-start; 
-    gap: 12px;
-    font-weight: 600; 
-}
-
-.kds-qty { 
-    color: #1e1e1e; 
-    font-weight: 900; 
-    background: #55efc4; 
-    padding: 2px 10px; 
-    border-radius: 4px; 
-    font-size: 16px;
-}
-
-.kds-modifier { 
-    color: #fdcb6e; 
-    font-size: 14px; 
-    font-weight: 500;
-    display: inline-block;
-    background: rgba(253, 203, 110, 0.1);
-    padding: 5px 10px;
-    border-radius: 4px;
-    border-left: 3px solid #fdcb6e;
-    margin-left: 35px;
-}
-
-.kds-footer { 
-    padding: 15px; 
-    background: #222; 
-    display: flex; 
-}
-
-.kds-footer button { 
-    flex: 1; 
-    background: #55efc4; 
-    color: #1e1e1e; 
-    border: none; 
-    padding: 15px; 
-    font-size: 16px; 
-    font-weight: 800; 
-    border-radius: 6px; 
-    cursor: pointer; 
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    transition: background 0.2s, transform 0.1s;
-}
-
+.kds-item-main { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; }
+.kds-qty { color: #1e1e1e; font-weight: 900; background: #55efc4; padding: 2px 9px; border-radius: 4px; font-size: 15px; }
+.kds-modifier { color: #fdcb6e; font-size: 13px; font-weight: 500; display: inline-block; background: rgba(253, 203, 110, 0.1); padding: 5px 10px; border-radius: 4px; border-left: 3px solid #fdcb6e; margin-left: 32px; }
+.kds-footer { padding: 14px; background: #222; display: flex; }
+.kds-footer button { flex: 1; background: #55efc4; color: #1e1e1e; border: none; padding: 13px; font-size: 15px; font-weight: 800; border-radius: 6px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: background 0.2s, transform 0.1s; }
 .kds-footer button:hover { background: #00b894; }
 .kds-footer button:active { transform: scale(0.98); }
 
 .mod-badge { background: #ffeaa7; color: #d63031; font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: bold; display: inline-block; margin-top: 3px; }
-
-.print-btn {
-    background-color: #4a6fa5;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-weight: bold;
-    transition: all 0.2s ease;
-}
+.print-btn { background-color: #4a6fa5; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
 .print-btn:hover { background-color: #3b5985; }
 
-
 /* =======================================================
-   4. PRINT ONLY STYLES (Hardware Printer)
+   7. PRINT ONLY STYLES (Hardware Printer)
    ======================================================= */
 .print-only { display: none; }
 
 @media print {
-    body { 
-        background-color: white !important; 
-        padding: 0 !important; 
-        margin: 0 !important; 
-        height: auto !important; 
-        overflow: visible !important; 
+    body {
+        background-color: white !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
         display: block !important;
     }
     .dashboard-layout { display: block !important; height: auto !important; }
 
-    .no-print, .sidebar, .mobile-menu-btn, button, input, select, .menu-actions, #toast { 
-        display: none !important; 
+    .no-print, .sidebar, .mobile-menu-btn, button, input, select, .menu-actions, #toast {
+        display: none !important;
     }
 
     .modal-overlay { display: none !important; }
     body.print-zread .modal-overlay,
-    body.print-xread .modal-overlay { 
-        display: block !important; 
-        background: transparent !important; 
-        position: static !important; 
+    body.print-xread .modal-overlay {
+        display: block !important;
+        background: transparent !important;
+        position: static !important;
     }
 
     .main-content > * { display: none !important; }
@@ -617,51 +573,51 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
     body.print-zread #animatedReceiptPaper,
     body.print-xread #animatedReceiptPaper,
     body.print-ticket #kitchenTicketArea,
-    body.print-receipt #customerReceiptArea { 
-        display: block !important; 
-        position: absolute; 
-        top: 0; 
-        left: 0; 
-        width: 100%; 
-        max-width: 300px; 
-        font-family: monospace; 
-        color: black; 
-        font-size: 14px; 
+    body.print-receipt #customerReceiptArea {
+        display: block !important;
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        max-width: 300px;
+        font-family: monospace;
+        color: black;
+        font-size: 14px;
     }
 
     body.print-zread #zReadingArea,
-    body.print-xread #xReadingArea { 
-        display: none !important; 
+    body.print-xread #xReadingArea {
+        display: none !important;
     }
 
     body.print-sales #salesView { display: block !important; }
-    body.print-sales #salesCard, 
-    body.print-sales #expensesCard { 
-        display: block !important; 
-        position: relative; 
-        box-shadow: none; 
+    body.print-sales #salesCard,
+    body.print-sales #expensesCard {
+        display: block !important;
+        position: relative;
+        box-shadow: none;
         margin-bottom: 40px;
     }
 
     body.print-inv-report #inventoryView { display: block !important; }
     body.print-inv-report #inventoryView > .card:not(#inventoryReportCard) { display: none !important; }
-    body.print-inv-report #inventoryReportCard { 
-        display: block !important; 
-        position: absolute; 
-        top: 0; 
-        left: 0; 
-        width: 100%; 
+    body.print-inv-report #inventoryReportCard {
+        display: block !important;
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
         box-shadow: none;
     }
 
-    .print-only { 
-        display: block; 
-        text-align: center; 
-        font-size: 20px; 
-        font-weight: bold; 
-        margin-bottom: 20px; 
-        border-bottom: 2px solid #333; 
-        padding-bottom: 10px; 
+    .print-only {
+        display: block;
+        text-align: center;
+        font-size: 20px;
+        font-weight: bold;
+        margin-bottom: 20px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 10px;
     }
 
     body.print-folio #folioInvoiceArea {
@@ -672,10 +628,10 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
         width: 100%;
         background: white;
     }
-    
+
     body.print-folio .modal-overlay,
     body.print-folio .main-content {
-        display: none !important; 
+        display: none !important;
     }
 
     body.print-booking .modal-overlay { display: none !important; }
@@ -692,7 +648,7 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
         margin: 0 auto !important;
         padding: 40px !important;
         width: 100% !important;
-        max-width: 700px !important; 
+        max-width: 700px !important;
     }
     body.print-booking .print-booking-header { display: block !important; }
     body.print-booking .screen-booking-title { display: none !important; }
@@ -701,7 +657,7 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
         border: none !important;
         padding: 0 !important;
     }
-    body.print-booking .main-content, 
+    body.print-booking .main-content,
     body.print-booking .sidebar { display: none !important; }
     body.print-booking #bookingDetailsModal button { display: none !important; }
     body.print-booking #bookingDetailsModal .modal-content::after {
@@ -717,7 +673,7 @@ th { background-color: #e9ece9; color: #555; font-size: 12px;}
 }
 
 /* =======================================================
-   5. GLOBAL VISIBILITY OVERRIDE (Must Stay at Bottom)
+   8. GLOBAL VISIBILITY OVERRIDE (Must Stay at Bottom)
    ======================================================= */
 .hidden,
 #loginScreen.hidden,
