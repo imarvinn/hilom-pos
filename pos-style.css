@@ -233,9 +233,8 @@ button:active { transform: scale(0.96); }
     max-height: 50dvh !important;
 }
 #adminMenuGridContainer {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
-    gap: 12px !important;
+    display: block !important;
+    width: 100%;
 }
 #amenityRoomSummaryContainer {
     display: grid !important;
@@ -477,7 +476,7 @@ th { background-color: #e9ece9; color: #555; font-size: 12px; }
         gap: 8px !important;
     }
     #roomRackContainer.pms-grid,
-    #adminMenuGridContainer,
+    #adminMenuGridContainer div[style*="grid"],
     #kitchenBoard.kds-grid,
     #amenityRoomSummaryContainer {
         grid-template-columns: 1fr !important;
