@@ -347,21 +347,33 @@ body {
 
             <!-- ================= VIEW 2: INVENTORY ================= -->
         <div id="inventoryView" class="view-section hidden">
-            <div class="no-print" style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <div class="no-print" style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
                 <button id="tabLiveInventory" style="flex: 1; padding: 12px; font-size: 16px; background-color: #557a46; color: white;" onclick="switchInvTab('live')"> Live Inventory Tracker</button>
                 <button id="tabShiftAnalysis" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('analysis')"> Shift Stock Analysis</button>
                 <button id="tabFixedAssets" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('assets')"> Fixed Assets</button>
+                <button id="tabAmenityChecklist" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('amenities')">🧴 Amenity Checklist</button>
             </div>
 
             <!-- LIVE INVENTORY CARD -->
             <div class="card" id="liveInventoryCard">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; margin-bottom: 15px;">
                     <h2 style="margin: 0; border: none; padding: 0;">Live Inventory Tracker</h2>
-                    <input type="text" id="inventorySearchInput" class="no-print" placeholder="🔍 Search ingredient, unit, or expiry..." oninput="renderInventoryPage(1)" style="width: 260px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px;">
+                    <div class="no-print" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <select id="inventoryCategoryFilter" onchange="renderInventoryPage(1)" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; margin: 0;">
+                            <option value="ALL">All Categories</option>
+                            <option value="Kitchen">Kitchen</option>
+                            <option value="Housekeeping">Housekeeping</option>
+                        </select>
+                        <input type="text" id="inventorySearchInput" placeholder="🔍 Search item, category, or expiry..." oninput="renderInventoryPage(1)" style="width: 240px; max-width: 100%; margin: 0; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px;">
+                    </div>
                 </div>
 
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 15px;">
-                    <input type="text" id="itemName" placeholder="Ingredient Name (e.g., Rice)" required style="flex: 1; min-width: 150px;">
+                    <input type="text" id="itemName" placeholder="Item Name (e.g., Rice, Toothbrush)" required style="flex: 1; min-width: 150px;">
+                    <select id="itemCategory" style="padding: 10px; border: 1px solid #ccc; border-radius: 6px; width: 135px;">
+                        <option value="Kitchen">Kitchen</option>
+                        <option value="Housekeeping">Housekeeping</option>
+                    </select>
                     <input type="number" id="itemQty" placeholder="Qty" required style="width: 80px;">
 
                     <!-- Unit Selector -->
@@ -385,7 +397,17 @@ body {
                 </div>
 
                 <table>
-                    <thead><tr><th>Item Name</th><th>Qty</th><th>Cost/Unit</th><th>Expiry</th><th>Stock Status</th><th class="no-print">Actions</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Qty</th>
+                            <th>Cost/Unit</th>
+                            <th>Expiry</th>
+                            <th>Stock Status</th>
+                            <th class="no-print">Actions</th>
+                        </tr>
+                    </thead>
                     <tbody id="inventoryList"></tbody>
                 </table>
                 <div id="inventoryPagination" class="pagination-controls no-print"></div>
@@ -394,7 +416,7 @@ body {
             <!-- SHIFT ANALYSIS CARD -->
             <div class="card hidden" id="inventoryReportCard">
                 <div class="print-only">HILOM POS - End of Shift Stock Report</div>
-               <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
+                <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">
                     <h2 style="margin: 0; border: none;">Shift Stock Analysis</h2>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                         <button class="add-btn" onclick="syncShiftStartStock()">🔄 Sync New Shift</button>
@@ -407,11 +429,12 @@ body {
                 </table>
                 <div id="reportPagination" class="pagination-controls no-print"></div>
             </div>
-<!-- FIXED ASSETS CARD -->
+
+            <!-- FIXED ASSETS CARD -->
             <div class="card hidden" id="assetsCard">
                 <h2 style="color: #2b4227;">Fixed Assets & Equipment</h2>
                 <p style="color: #666; font-size: 14px; margin-top: 0; margin-bottom: 15px;">Track non-consumable items, purchase costs, and equipment status.</p>
-                
+
                 <!-- ASSET VALUATION & STATUS METRICS -->
                 <div class="profit-dashboard" style="margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap;">
                     <div style="flex:1; text-align:center; min-width: 140px; background:#fff; padding:10px; border-radius:8px; border:1px solid #e0e5e0;">
@@ -454,10 +477,9 @@ body {
                             <option value="Unassigned">Unassigned</option>
                         </select>
                         <label for="assetRoomFilter" style="font-size: 13px; font-weight: bold; color: #2b4227;">Room:</label>
-<select id="assetRoomFilter" onchange="renderAssetsTable(1)" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; margin: 0;">
-    <option value="ALL">All Rooms</option>
-</select>
-                        
+                        <select id="assetRoomFilter" onchange="renderAssetsTable(1)" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; margin: 0;">
+                            <option value="ALL">All Rooms</option>
+                        </select>
                     </div>
                     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                         <button class="add-btn" onclick="openAssetModal()" style="margin: 0; padding: 8px 16px;">+ Add Fixed Asset</button>
@@ -486,10 +508,51 @@ body {
                         </tr>
                     </thead>
                     <tbody id="assetsList">
-                        <tr><td colspan="9" style="text-align: center; color: #888; padding: 15px;">Loading assets...</td></tr>
+                        <tr><td colspan="10" style="text-align: center; color: #888; padding: 15px;">Loading assets...</td></tr>
                     </tbody>
                 </table>
                 <div id="assetsPagination" class="pagination-controls no-print"></div>
+            </div>
+
+            <!-- AMENITY CHECKLIST CARD -->
+            <div class="card hidden" id="amenityChecklistCard">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; margin-bottom: 15px;">
+                    <div>
+                        <h2 style="color: #2b4227; margin: 0; border: none; padding: 0;">🧴 Room Amenity Checklist</h2>
+                        <p style="color: #666; font-size: 13px; margin: 4px 0 0 0;">Check the toiletries issued to a guest/room and deduct them straight from Live Inventory.</p>
+                    </div>
+                    <button type="button" id="toggleAmenityConfigBtn" onclick="toggleAmenityConfigMode()" style="background: #8c5d3a; color: white; border: none; padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;">⚙️ Manage Checklist Items</button>
+                </div>
+
+                <!-- ISSUE / DEDUCT VIEW -->
+                <div id="amenityIssueView">
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 15px;">
+                        <input type="text" id="amenityRoomNote" placeholder="Room / Reference (e.g., Family Room, Shoreline Room, Restock)" style="flex: 1; min-width: 240px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
+                        <button type="button" onclick="setAllAmenityChecks(true)" style="background: #e9ece9; color: #2b4227; border: 1px solid #c8dac8; padding: 9px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin: 0;">Select All</button>
+                        <button type="button" onclick="setAllAmenityChecks(false)" style="background: #f5f5f5; color: #555; border: 1px solid #ddd; padding: 9px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin: 0;">Clear All</button>
+                    </div>
+
+                    <div id="amenityChecklistContainer" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px;">
+                        <p style="color:#888; font-size:13px; text-align:center;">Loading checklist...</p>
+                    </div>
+
+                    <button type="button" id="confirmAmenityDeductBtn" class="add-btn" onclick="confirmAmenityDeduction()" style="width: 100%; padding: 13px; font-size: 15px; margin: 0;">✓ Deduct Selected Items from Inventory</button>
+                </div>
+
+                <!-- CONFIGURE CHECKLIST ITEMS VIEW -->
+                <div id="amenityConfigView" class="hidden">
+                    <p style="color: #666; font-size: 13px; margin-top: 0; margin-bottom: 12px;">Link items from your <strong>Live Inventory Tracker</strong> (e.g., Toothbrush, Toothpaste, Shampoo, Conditioner, Body Wash) and set the default quantity per issue.</p>
+
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 15px;">
+                        <select id="amenityInvPicker" style="flex: 2; min-width: 200px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
+                            <option value="">-- Pick Item from Live Inventory --</option>
+                        </select>
+                        <input type="number" id="amenityDefaultQty" value="2" min="1" placeholder="Default Qty" title="Default quantity per check-in" style="width: 110px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
+                        <button type="button" class="add-btn" onclick="addAmenityToChecklist()" style="margin: 0; padding: 10px 16px;">+ Add to Checklist</button>
+                    </div>
+
+                    <div id="amenityConfigList" style="background: #f9f9f9; border: 1px solid #e0e5e0; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
+                </div>
             </div>
         </div>
 
@@ -940,8 +1003,16 @@ body {
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                 <div style="grid-column: 1 / -1;">
-                    <label style="display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px;">Ingredient Name *</label>
-                    <input type="text" id="editInvName" placeholder="e.g., Rice" required style="width: 100%; margin: 0; padding: 10px; box-sizing: border-box;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px;">Item Name *</label>
+                    <input type="text" id="editInvName" placeholder="e.g., Rice, Toothbrush" required style="width: 100%; margin: 0; padding: 10px; box-sizing: border-box;">
+                </div>
+
+                <div style="grid-column: 1 / -1;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; color: #555; margin-bottom: 4px;">Category</label>
+                    <select id="editInvCategory" style="width: 100%; margin: 0; padding: 10px; box-sizing: border-box;">
+                        <option value="Kitchen">Kitchen</option>
+                        <option value="Housekeeping">Housekeeping</option>
+                    </select>
                 </div>
 
                 <div>
@@ -1684,7 +1755,7 @@ body {
     <script src="rooms.js?v=2"></script>
     <script src="auth-nav.js"></script>
     <script src="pos-billing.js?v=4"></script>
-    <script src="inventory.js?v=5"></script>
+    <script src="inventory.js?v=7"></script>
     <script src="reports.js"></script>
     
     

@@ -1,5 +1,3 @@
-
-
 // Safe HTML escaper for inventory & asset labels
 function escapeInvHTML(val) {
     return String(val ?? "")
@@ -10,7 +8,7 @@ function escapeInvHTML(val) {
         .replace(/'/g, "&#39;");
 }
 
-// --- INVENTORY LOGIC WITH PAGINATION ---
+// --- INVENTORY LOGIC WITH PAGINATION & CATEGORY FILTER ---
 let allInventoryItems = [];
 let currentInvPage = 1;
 const invItemsPerPage = 10; // Shows 10 items per page
@@ -24,6 +22,7 @@ function loadInventory() {
     if (inventoryListener !== null) {
         renderInventoryPage(currentInvPage);
         renderReportPage(currentRepPage);
+        if (typeof renderAmenityChecklistUI === "function") renderAmenityChecklistUI();
         return;
     }
 
@@ -50,9 +49,10 @@ function loadInventory() {
             batch.commit().catch((err) => console.warn("Baseline backfill skipped:", err));
         }
 
-        // Render both tables live whenever Firestore updates
+        // Render tables & amenity checklist live whenever Firestore updates
         renderInventoryPage(currentInvPage);
         renderReportPage(currentRepPage);
+        if (typeof renderAmenityChecklistUI === "function") renderAmenityChecklistUI();
     }, (error) => {
         console.error("Error loading inventory:", error);
     });
@@ -83,33 +83,43 @@ async function syncShiftStartStock(skipConfirm = false) {
     }
 }
 
-// 1. RENDER LIVE TRACKER TABLE (WITH SEARCH & PAGINATION)
+// 1. RENDER LIVE TRACKER TABLE (WITH CATEGORY FILTER, SEARCH & PAGINATION)
 function renderInventoryPage(page = currentInvPage) {
     const invList = document.getElementById("inventoryList");
     const paginationDiv = document.getElementById("inventoryPagination");
-    
-    // Safety check: Abort if the HTML elements don't exist yet
+
     if (!invList || !paginationDiv) return;
 
     const searchEl = document.getElementById("inventorySearchInput");
+    const catFilterEl = document.getElementById("inventoryCategoryFilter");
     const searchTerm = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const activeCategory = catFilterEl ? catFilterEl.value : "ALL";
 
-    const filteredItems = searchTerm
-        ? allInventoryItems.filter((item) => {
-            const name = String(item.name || "").toLowerCase();
-            const unit = String(item.unit || "").toLowerCase();
-            const expiry = String(item.expiry || "").toLowerCase();
-            return name.includes(searchTerm) || unit.includes(searchTerm) || expiry.includes(searchTerm);
-        })
-        : allInventoryItems;
+    const filteredItems = allInventoryItems.filter((item) => {
+        const category = item.category || "Kitchen";
+        if (activeCategory !== "ALL" && category !== activeCategory) return false;
+
+        if (!searchTerm) return true;
+        const name = String(item.name || "").toLowerCase();
+        const unit = String(item.unit || "").toLowerCase();
+        const expiry = String(item.expiry || "").toLowerCase();
+        return (
+            name.includes(searchTerm) ||
+            category.toLowerCase().includes(searchTerm) ||
+            unit.includes(searchTerm) ||
+            expiry.includes(searchTerm)
+        );
+    });
 
     invList.innerHTML = "";
 
     if (filteredItems.length === 0) {
         const emptyMsg = searchTerm
             ? `No inventory items matching "${escapeInvHTML(searchEl.value.trim())}".`
-            : "No inventory items found.";
-        invList.innerHTML = `<tr><td colspan='6' style='text-align:center; color:#888; padding:15px;'>${emptyMsg}</td></tr>`;
+            : (activeCategory === "ALL"
+                ? "No inventory items found."
+                : `No ${escapeInvHTML(activeCategory)} items found.`);
+        invList.innerHTML = `<tr><td colspan='7' style='text-align:center; color:#888; padding:15px;'>${emptyMsg}</td></tr>`;
         paginationDiv.innerHTML = "";
         return;
     }
@@ -124,28 +134,32 @@ function renderInventoryPage(page = currentInvPage) {
     const pageItems = filteredItems.slice(startIndex, endIndex);
 
     pageItems.forEach((item) => {
+        const category = item.category || "Kitchen";
+        const catBadge = category === "Housekeeping"
+            ? '<span style="background:#e3f2fd; color:#1565c0; border:1px solid #bbdefb; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:bold; white-space:nowrap;">Housekeeping</span>'
+            : '<span style="background:#fff3e0; color:#e65100; border:1px solid #ffe0b2; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:bold; white-space:nowrap;">Kitchen</span>';
+
         let expiryHTML = "-";
         if (item.expiry) {
             const expDate = new Date(item.expiry); const today = new Date(); today.setHours(0,0,0,0);
             const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
-            if (diffDays < 0) { expiryHTML = `<span class="status-expired" style="color:#c62828; font-weight:bold;">Expired</span><br><small>${escapeInvHTML(item.expiry)}</small>`; } 
-            else if (diffDays <= 7) { expiryHTML = `<span class="status-warning" style="color:#d4a373; font-weight:bold;">Expiring Soon</span><br><small>${escapeInvHTML(item.expiry)}</small>`; } 
+            if (diffDays < 0) { expiryHTML = `<span class="status-expired" style="color:#c62828; font-weight:bold;">Expired</span><br><small>${escapeInvHTML(item.expiry)}</small>`; }
+            else if (diffDays <= 7) { expiryHTML = `<span class="status-warning" style="color:#d4a373; font-weight:bold;">Expiring Soon</span><br><small>${escapeInvHTML(item.expiry)}</small>`; }
             else { expiryHTML = `<span class="status-ok" style="color:#2e7d32; font-weight:bold;">Good</span><br><small>${escapeInvHTML(item.expiry)}</small>`; }
         }
 
         const unitLabel = item.unit || "";
-        // Set low-stock warning threshold higher for grams/mls (500g) than pieces (5pcs)
         const lowThreshold = (unitLabel === "g" || unitLabel === "ml") ? 500 : 5;
-        let statusBadge = (item.quantity || 0) <= lowThreshold 
-            ? '<span class="status-low" style="background:#ffebee; color:#c62828; padding:3px 8px; border-radius:12px; font-size:12px;">Low Stock</span>' 
+        let statusBadge = (item.quantity || 0) <= lowThreshold
+            ? '<span class="status-low" style="background:#ffebee; color:#c62828; padding:3px 8px; border-radius:12px; font-size:12px;">Low Stock</span>'
             : '<span class="status-ok" style="background:#e8f5e9; color:#2e7d32; padding:3px 8px; border-radius:12px; font-size:12px;">In Stock</span>';
 
-        // Use larger step jumps (+100 / -100) for grams and mls for easier manual adjustments
         const step = (unitLabel === "g" || unitLabel === "ml") ? 100 : 1;
 
         invList.innerHTML += `
             <tr>
                 <td><strong>${escapeInvHTML(item.name || 'Unnamed')}</strong></td>
+                <td>${catBadge}</td>
                 <td>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <button onclick="updateStockQty('${escapeInvHTML(item.id)}', -${step}, ${item.quantity || 0})" style="padding: 4px 10px; background: #e0e5e0; color: #333; font-size: 14px; border-radius: 4px; border:none; cursor:pointer;">-${step}</button>
@@ -156,7 +170,7 @@ function renderInventoryPage(page = currentInvPage) {
                 <td>₱${(item.cost||0).toFixed(4)}/${escapeInvHTML(unitLabel) || 'unit'}</td>
                 <td>${expiryHTML}</td>
                 <td>${statusBadge}</td>
-               <td class="no-print" style="white-space: nowrap;">
+                <td class="no-print" style="white-space: nowrap;">
                     <button onclick="openEditInventoryModal('${escapeInvHTML(item.id)}')" style="background:transparent; color:#4a6fa5; border:1px solid #4a6fa5; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold; margin-right:4px;">Edit</button>
                     <button class="delete-btn" style="background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; border-radius:4px; cursor:pointer;" onclick="deleteItem('${escapeInvHTML(item.id)}')">✕</button>
                 </td>
@@ -164,7 +178,6 @@ function renderInventoryPage(page = currentInvPage) {
         `;
     });
 
-    // Build Pagination Buttons
     paginationDiv.innerHTML = `
         <button class="page-btn" style="padding:5px 10px; margin:0 5px;" onclick="renderInventoryPage(${page - 1})" ${page === 1 ? 'disabled' : ''}>◄ Prev</button>
         <span class="page-info" style="font-weight:bold;">Page ${page} of ${totalPages} (${filteredItems.length} items)</span>
@@ -176,11 +189,9 @@ function renderInventoryPage(page = currentInvPage) {
 function renderReportPage(page) {
     const reportList = document.getElementById("inventoryReportList");
     const paginationDiv = document.getElementById("reportPagination");
-    
-    // Safety check
+
     if (!reportList || !paginationDiv) return;
-    
-    // If 'ALL' is passed (used for printing), render every item
+
     let pageItems = [];
     if (page === 'ALL') {
         pageItems = allInventoryItems;
@@ -203,17 +214,11 @@ function renderReportPage(page) {
         `;
     }
 
-    reportList.innerHTML = ""; 
+    reportList.innerHTML = "";
     pageItems.forEach((item) => {
-        let startQty = item.shiftStartQty !== undefined ? item.shiftStartQty : (item.quantity || 0); 
-        
-        // Calculate net change: Current Quantity minus Starting Quantity
+        let startQty = item.shiftStartQty !== undefined ? item.shiftStartQty : (item.quantity || 0);
         let netChange = (item.quantity || 0) - startQty;
-        
-        // Green for added stock (+), Red for deductions (-), Grey for no change
-        let changeColor = netChange > 0 ? '#557a46' : (netChange < 0 ? '#bd4b4b' : '#666'); 
-        
-        // Format with explicit '+' sign if positive
+        let changeColor = netChange > 0 ? '#557a46' : (netChange < 0 ? '#bd4b4b' : '#666');
         let formattedChange = netChange > 0 ? `+${netChange}` : `${netChange}`;
 
         reportList.innerHTML += `
@@ -254,6 +259,7 @@ function updateCostInputPlaceholder() {
 // --- AUTO-CONVERTING ADD ITEM FUNCTION ---
 function addItem() {
     const name = document.getElementById("itemName").value.trim();
+    const category = document.getElementById("itemCategory")?.value || "Kitchen";
     const rawQty = parseFloat(document.getElementById("itemQty").value);
     const unitSelect = document.getElementById("itemUnit");
     const selectedUnit = unitSelect ? unitSelect.value : "pcs";
@@ -269,7 +275,6 @@ function addItem() {
     let finalQty = rawQty;
     let baseUnit = selectedUnit;
 
-    // Auto-convert kg to grams, and Liters to milliliters
     if (selectedUnit === "kg") {
         finalQty = rawQty * 1000;
         baseUnit = "g";
@@ -278,10 +283,8 @@ function addItem() {
         baseUnit = "ml";
     }
 
-    // Calculate cost per single base unit (g, ml, or pc)
     let costPerUnit = 0;
     if (costMode === "unit") {
-        // If user entered Cost / kg or Cost / L, convert to Cost / g or Cost / ml
         costPerUnit = (selectedUnit === "kg" || selectedUnit === "L")
             ? (costInput / 1000)
             : costInput;
@@ -291,6 +294,7 @@ function addItem() {
 
     db.collection("inventory").add({
         name: name,
+        category: category,
         quantity: finalQty,
         shiftStartQty: finalQty,
         unit: baseUnit,
@@ -301,7 +305,7 @@ function addItem() {
         document.getElementById("itemQty").value = "";
         document.getElementById("itemCost").value = "";
         document.getElementById("itemExpiry").value = "";
-        showToast("Stock added successfully!");
+        showToast(`${category} stock added successfully!`);
     }).catch(err => {
         console.error("Error adding stock:", err);
         showToast("Failed to add stock.");
@@ -343,6 +347,10 @@ function openEditInventoryModal(id) {
     editingInventoryId = id;
 
     document.getElementById("editInvName").value = item.name || "";
+
+    const catSelect = document.getElementById("editInvCategory");
+    if (catSelect) catSelect.value = item.category || "Kitchen";
+
     document.getElementById("editInvQty").value = item.quantity ?? 0;
 
     const unitSelect = document.getElementById("editInvUnit");
@@ -372,6 +380,7 @@ async function saveInventoryEdit() {
 
     const rawName = document.getElementById("editInvName").value.trim();
     const name = typeof sanitizeHTML === "function" ? sanitizeHTML(rawName) : rawName.replace(/[<>]/g, "");
+    const category = document.getElementById("editInvCategory")?.value || "Kitchen";
     const qty = parseFloat(document.getElementById("editInvQty").value);
     const unit = document.getElementById("editInvUnit").value || "pcs";
     const cost = parseFloat(document.getElementById("editInvCost").value);
@@ -386,6 +395,7 @@ async function saveInventoryEdit() {
     try {
         await db.collection("inventory").doc(editingInventoryId).update({
             name: name,
+            category: category,
             quantity: qty,
             unit: unit,
             cost: cost,
@@ -398,7 +408,7 @@ async function saveInventoryEdit() {
                 action: "EDIT_INVENTORY",
                 tableNo: "Inventory",
                 amount: qty * cost,
-                details: `Updated "${oldItem.name || name}": Name [${oldItem.name || "-"} → ${name}], Qty [${oldItem.quantity ?? 0}${oldItem.unit || ""} → ${qty}${unit}], Cost/Unit [₱${(oldItem.cost || 0).toFixed(4)} → ₱${cost.toFixed(4)}], Expiry [${oldItem.expiry || "-"} → ${expiry || "-"}].`
+                details: `Updated "${oldItem.name || name}": Name [${oldItem.name || "-"} → ${name}], Category [${oldItem.category || "Kitchen"} → ${category}], Qty [${oldItem.quantity ?? 0}${oldItem.unit || ""} → ${qty}${unit}], Cost/Unit [₱${(oldItem.cost || 0).toFixed(4)} → ₱${cost.toFixed(4)}], Expiry [${oldItem.expiry || "-"} → ${expiry || "-"}].`
             });
         }
 
@@ -410,67 +420,65 @@ async function saveInventoryEdit() {
     }
 }
 
-
 // --- INVENTORY TAB SWITCHER ---
 function switchInvTab(tabName) {
     const liveCard = document.getElementById("liveInventoryCard");
     const reportCard = document.getElementById("inventoryReportCard");
-    const assetsCard = document.getElementById("assetsCard"); 
+    const assetsCard = document.getElementById("assetsCard");
+    const amenityCard = document.getElementById("amenityChecklistCard");
 
     const btnLive = document.getElementById("tabLiveInventory");
     const btnReport = document.getElementById("tabShiftAnalysis");
-    const btnAssets = document.getElementById("tabFixedAssets"); 
-    
-    if(!liveCard || !reportCard || !assetsCard) return;
+    const btnAssets = document.getElementById("tabFixedAssets");
+    const btnAmenities = document.getElementById("tabAmenityChecklist");
+
+    if (!liveCard || !reportCard || !assetsCard) return;
 
     // 1. Reset all buttons to inactive gray
-    btnLive.style.backgroundColor = "#e0e5e0";
-    btnLive.style.color = "#333";
-    btnReport.style.backgroundColor = "#e0e5e0";
-    btnReport.style.color = "#333";
-    btnAssets.style.backgroundColor = "#e0e5e0";
-    btnAssets.style.color = "#333";
+    [btnLive, btnReport, btnAssets, btnAmenities].forEach((btn) => {
+        if (!btn) return;
+        btn.style.backgroundColor = "#e0e5e0";
+        btn.style.color = "#333";
+    });
 
     // 2. Hide all cards
     liveCard.classList.add("hidden");
     reportCard.classList.add("hidden");
     assetsCard.classList.add("hidden");
+    if (amenityCard) amenityCard.classList.add("hidden");
 
     // 3. Show the selected card and highlight its button
-    if (tabName === 'live') {
+    if (tabName === "live") {
         liveCard.classList.remove("hidden");
-        btnLive.style.backgroundColor = "#557a46"; // Green
+        btnLive.style.backgroundColor = "#557a46";
         btnLive.style.color = "white";
-    } else if (tabName === 'analysis') {
+    } else if (tabName === "analysis") {
         reportCard.classList.remove("hidden");
-        btnReport.style.backgroundColor = "#8c5d3a"; // Brown
+        btnReport.style.backgroundColor = "#8c5d3a";
         btnReport.style.color = "white";
-
-        // Ensure listener is active and table is freshly rendered
         if (typeof loadInventory === "function") loadInventory();
         renderReportPage(currentRepPage);
-    } else if (tabName === 'assets') {
+    } else if (tabName === "assets") {
         assetsCard.classList.remove("hidden");
-        btnAssets.style.backgroundColor = "#2b4227"; // Dark Green
+        btnAssets.style.backgroundColor = "#2b4227";
         btnAssets.style.color = "white";
-        
-        // Trigger the Firebase fetch when they open the tab
         if (typeof loadAssets === "function") loadAssets();
+    } else if (tabName === "amenities" && amenityCard) {
+        amenityCard.classList.remove("hidden");
+        if (btnAmenities) {
+            btnAmenities.style.backgroundColor = "#4a6fa5";
+            btnAmenities.style.color = "white";
+        }
+        if (typeof loadInventory === "function") loadInventory();
+        if (typeof loadAmenityChecklist === "function") loadAmenityChecklist();
     }
 }
 
 // --- PRINT INVENTORY REPORT ---
 function printInventoryReport() {
-    // 1. Temporarily render ALL items so the pagination doesn't hide them from the printer
     renderReportPage('ALL');
-    
-    // 2. Apply the CSS print class to unhide the report area
     document.body.classList.add('print-inv-report');
-    
-    // 3. Trigger the browser's native print dialog
     window.print();
-    
-    // 4. Restore the UI back to normal after printing
     document.body.classList.remove('print-inv-report');
     renderReportPage(currentRepPage);
 }
@@ -494,7 +502,6 @@ let allAssetRooms = [];
 let assetRoomsMap = {}; // { roomId: "Room Name" }
 let editingAssetId = null;
 
-// Seed default rooms once if asset_rooms collection is empty
 async function seedDefaultAssetRooms() {
     const snap = await db.collection(ASSET_ROOMS_COLLECTION).limit(1).get();
     if (!snap.empty) return;
@@ -510,7 +517,6 @@ async function seedDefaultAssetRooms() {
     await batch.commit();
 }
 
-// Listen to asset_rooms in real time
 function loadAssetRooms() {
     if (assetRoomsListener !== null) {
         renderAssetRoomDropdowns();
@@ -638,7 +644,6 @@ async function addAssetRoom() {
         input.value = "";
         showToast(`Room "${name}" added!`);
 
-        // Auto-select the newly added room if the asset form is open
         const formSelect = document.getElementById("assetRoom");
         if (formSelect) setTimeout(() => { formSelect.value = docRef.id; }, 150);
     } catch (err) {
@@ -662,7 +667,6 @@ async function editAssetRoom(roomId, currentName) {
     try {
         await db.collection(ASSET_ROOMS_COLLECTION).doc(roomId).update({ name: trimmed });
 
-        // Sync updated room name across all fixed assets assigned to this room
         const linkedSnap = await db.collection("fixed_assets").where("roomId", "==", roomId).get();
         if (!linkedSnap.empty) {
             const batch = db.batch();
@@ -692,7 +696,6 @@ async function deleteAssetRoom(roomId, roomName) {
     }
 }
 
-// Open Modal in Add Mode
 function openAssetModal() {
     loadAssetRooms();
     resetAssetForm();
@@ -702,14 +705,12 @@ function openAssetModal() {
     setTimeout(() => document.getElementById("assetName").focus(), 50);
 }
 
-// Close Modal & Reset
 function closeAssetModal() {
     const modal = document.getElementById("assetModal");
     if (modal) modal.classList.add("hidden");
     resetAssetForm();
 }
 
-// 1. Add or Update Asset in Firebase
 async function addAsset() {
     const rawName = document.getElementById("assetName").value.trim();
     const name = typeof sanitizeHTML === "function" ? sanitizeHTML(rawName) : rawName.replace(/[<>]/g, "");
@@ -771,7 +772,6 @@ async function addAsset() {
     }
 }
 
-// 1b. Load Existing Asset Into Modal for Editing
 function editAsset(id) {
     loadAssetRooms();
     const asset = allFixedAssetsData.find(a => a.id === id);
@@ -823,7 +823,6 @@ function editAsset(id) {
     setTimeout(() => document.getElementById("assetName").focus(), 50);
 }
 
-// 1c. Reset Asset Form Back to Add Mode
 function resetAssetForm() {
     editingAssetId = null;
     document.getElementById("assetName").value = "";
@@ -845,7 +844,6 @@ function resetAssetForm() {
     }
 }
 
-// 2. Listen to Assets Collection & Render Filtered Table + Metrics
 let assetsListener = null;
 let allFixedAssetsData = [];
 
@@ -854,7 +852,7 @@ function loadAssets() {
 
     if (assetsListener !== null) {
         renderAssetsTable();
-        return; // Prevent duplicate listeners
+        return;
     }
 
     assetsListener = db.collection("fixed_assets").orderBy("name").onSnapshot(snapshot => {
@@ -903,7 +901,7 @@ function getAssetRoomLabel(data) {
 }
 
 let currentAssetPage = 1;
-const assetsPerPage = 10; // Shows 10 assets per page
+const assetsPerPage = 10;
 
 function getFilteredAssets() {
     const deptFilterEl = document.getElementById("assetDeptFilter");
@@ -969,7 +967,6 @@ function renderAssetsTable(page = currentAssetPage) {
         return;
     }
 
-    // 1. Compute metrics across ALL filtered assets
     let totalUnits = 0;
     let totalValuation = 0;
     let activeUnits = 0;
@@ -989,7 +986,6 @@ function renderAssetsTable(page = currentAssetPage) {
         else if (status === "Disposed") disposedUnits += qty;
     });
 
-    // 2. Paginate rows
     const totalPages = Math.ceil(filteredAssets.length / assetsPerPage) || 1;
     if (page > totalPages) page = totalPages;
     if (page < 1) page = 1;
@@ -1041,7 +1037,6 @@ function renderAssetsTable(page = currentAssetPage) {
     document.getElementById("assetMetricMaintUnits").innerText = maintUnits;
     document.getElementById("assetMetricDisposedUnits").innerText = disposedUnits;
 
-    // 3. Render pagination controls
     if (paginationDiv) {
         paginationDiv.innerHTML = `
             <button class="page-btn" style="padding:5px 10px; margin:0 5px;" onclick="renderAssetsTable(${page - 1})" ${page === 1 ? 'disabled' : ''}>◄ Prev</button>
@@ -1051,10 +1046,9 @@ function renderAssetsTable(page = currentAssetPage) {
     }
 }
 
-// 3. Update Quantity
 async function updateAssetQty(id, currentQty, change) {
     const newQty = currentQty + change;
-    if (newQty < 0) return; 
+    if (newQty < 0) return;
     try {
         await db.collection("fixed_assets").doc(id).update({ quantity: newQty });
     } catch (error) {
@@ -1062,7 +1056,6 @@ async function updateAssetQty(id, currentQty, change) {
     }
 }
 
-// 4. Delete Asset completely
 async function deleteAsset(id) {
     const confirmed = window.hilomConfirm
         ? await hilomConfirm("Are you sure you want to permanently remove this asset?")
@@ -1088,7 +1081,6 @@ async function deleteAsset(id) {
     }
 }
 
-// 5. Print Asset Inventory & Valuation Report (Respects Department & Room Filters)
 function printAssetReport() {
     const deptFilterEl = document.getElementById("assetDeptFilter");
     const roomFilterEl = document.getElementById("assetRoomFilter");
@@ -1174,4 +1166,253 @@ function printAssetReport() {
     printWin.document.close();
     printWin.focus();
     setTimeout(() => { printWin.print(); printWin.close(); }, 350);
+}
+
+// ==========================================
+// ROOM AMENITY CHECKLIST (CONNECTED TO LIVE INVENTORY)
+// ==========================================
+
+let amenityChecklistListener = null;
+let amenityChecklistItems = []; // [{ inventoryId, name, defaultQty, unit }]
+let isAmenityConfigMode = false;
+
+function loadAmenityChecklist() {
+    if (amenityChecklistListener !== null) {
+        renderAmenityChecklistUI();
+        return;
+    }
+
+    amenityChecklistListener = db.collection("settings").doc("amenity_checklist").onSnapshot((doc) => {
+        amenityChecklistItems = (doc.exists && Array.isArray(doc.data().items))
+            ? doc.data().items
+            : [];
+        renderAmenityChecklistUI();
+    }, (err) => {
+        console.error("Error loading amenity checklist:", err);
+        const container = document.getElementById("amenityChecklistContainer");
+        if (container) container.innerHTML = '<p style="color:#bd4b4b; font-size:13px; text-align:center;">Unable to load checklist. Check Firestore rules for settings/amenity_checklist.</p>';
+    });
+}
+
+function toggleAmenityConfigMode() {
+    isAmenityConfigMode = !isAmenityConfigMode;
+    document.getElementById("amenityIssueView")?.classList.toggle("hidden", isAmenityConfigMode);
+    document.getElementById("amenityConfigView")?.classList.toggle("hidden", !isAmenityConfigMode);
+
+    const btn = document.getElementById("toggleAmenityConfigBtn");
+    if (btn) btn.innerText = isAmenityConfigMode ? "← Back to Checklist" : "⚙️ Manage Checklist Items";
+
+    renderAmenityChecklistUI();
+}
+
+function renderAmenityChecklistUI() {
+    renderAmenityIssueRows();
+    renderAmenityConfigRows();
+}
+
+function renderAmenityIssueRows() {
+    const container = document.getElementById("amenityChecklistContainer");
+    if (!container) return;
+
+    if (amenityChecklistItems.length === 0) {
+        container.innerHTML = `
+            <div style="text-align:center; padding:20px; background:#f9f9f9; border:1px dashed #ccc; border-radius:8px; color:#666; font-size:13px;">
+                No toiletries in your checklist yet.<br>
+                Add Toothbrush, Toothpaste, Shampoo, Conditioner, or Body Wash in <strong>Live Inventory Tracker</strong> (as <strong>Housekeeping</strong>) first, then click <strong>⚙️ Manage Checklist Items</strong> above to link them here.
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = "";
+    amenityChecklistItems.forEach((cfg, idx) => {
+        const live = allInventoryItems.find((i) => i.id === cfg.inventoryId);
+        const stockQty = live ? (Number(live.quantity) || 0) : 0;
+        const unit = live ? (live.unit || "pcs") : (cfg.unit || "pcs");
+        const isOut = !live || stockQty <= 0;
+        const defaultQty = Math.min(Number(cfg.defaultQty) || 1, Math.max(stockQty, 1));
+
+        const row = document.createElement("div");
+        row.style.cssText = `display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid ${isOut ? "#f5c6cb" : "#d5e2d5"}; background:${isOut ? "#fff5f5" : "#f9fbf9"}; border-radius:8px;`;
+
+        row.innerHTML = `
+            <label style="display:flex; align-items:center; gap:10px; flex:1; cursor:pointer; margin:0;">
+                <input type="checkbox" class="amenity-check-item" data-index="${idx}" ${isOut ? "disabled" : ""} style="width:19px; height:19px; margin:0; cursor:pointer;">
+                <div>
+                    <div style="font-weight:bold; color:#2b4227; font-size:14px;">${escapeInvHTML(live ? live.name : cfg.name)}</div>
+                    <div style="font-size:11px; color:${isOut ? "#bd4b4b" : "#666"};">
+                        ${isOut ? "Out of stock in Live Inventory" : `Available in Inventory: ${stockQty}${escapeInvHTML(unit)}`}
+                    </div>
+                </div>
+            </label>
+            <div style="display:flex; align-items:center; gap:6px;">
+                <button type="button" onclick="adjustAmenityRowQty(${idx}, -1)" ${isOut ? "disabled" : ""} style="padding:5px 10px; background:#e0e5e0; color:#333; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">-</button>
+                <input type="number" id="amenityQty-${idx}" value="${isOut ? 0 : defaultQty}" min="1" max="${Math.max(stockQty, 1)}" ${isOut ? "disabled" : ""} style="width:55px; text-align:center; padding:5px; margin:0; border:1px solid #ccc; border-radius:4px; font-weight:bold;">
+                <button type="button" onclick="adjustAmenityRowQty(${idx}, 1)" ${isOut ? "disabled" : ""} style="padding:5px 10px; background:#e0e5e0; color:#333; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">+</button>
+            </div>
+        `;
+        container.appendChild(row);
+    });
+}
+
+function setAllAmenityChecks(checkedState) {
+    document.querySelectorAll(".amenity-check-item").forEach((cb) => {
+        if (!cb.disabled) cb.checked = checkedState;
+    });
+}
+
+function adjustAmenityRowQty(idx, delta) {
+    const input = document.getElementById(`amenityQty-${idx}`);
+    if (!input || input.disabled) return;
+    const max = parseInt(input.max) || 999;
+    input.value = Math.max(1, Math.min(max, (parseInt(input.value) || 1) + delta));
+
+    const checkbox = document.querySelector(`.amenity-check-item[data-index="${idx}"]`);
+    if (checkbox && !checkbox.disabled) checkbox.checked = true;
+}
+
+async function confirmAmenityDeduction() {
+    const roomNote = (document.getElementById("amenityRoomNote")?.value || "").trim() || "Room Check-In";
+    const checkedBoxes = document.querySelectorAll(".amenity-check-item:checked");
+    if (!checkedBoxes.length) return showToast("Check at least one item to deduct.");
+
+    const deductions = [];
+    for (const cb of checkedBoxes) {
+        const idx = parseInt(cb.dataset.index);
+        const cfg = amenityChecklistItems[idx];
+        const live = cfg && allInventoryItems.find((i) => i.id === cfg.inventoryId);
+        const qty = parseInt(document.getElementById(`amenityQty-${idx}`)?.value) || 0;
+
+        if (!live || qty <= 0) continue;
+        if (qty > (Number(live.quantity) || 0)) {
+            return showToast(`Not enough stock for ${live.name} (Available: ${live.quantity}).`);
+        }
+        deductions.push({
+            id: live.id,
+            name: live.name,
+            cost: Number(live.cost) || 0,
+            deductQty: qty
+        });
+    }
+
+    if (!deductions.length) return showToast("No valid items selected.");
+
+    const btn = document.getElementById("confirmAmenityDeductBtn");
+    if (btn) { btn.disabled = true; btn.innerText = "Deducting..."; }
+
+    try {
+        const batch = db.batch();
+        let totalCost = 0;
+        const summary = [];
+
+        deductions.forEach((d) => {
+            const ref = db.collection("inventory").doc(d.id);
+            batch.update(ref, { quantity: firebase.firestore.FieldValue.increment(-d.deductQty) });
+            totalCost += d.deductQty * d.cost;
+            summary.push(`${d.deductQty}x ${d.name}`);
+        });
+
+        await batch.commit();
+
+        if (typeof window.recordAuditEvent === "function") {
+            window.recordAuditEvent({
+                category: "SECURITY",
+                action: "AMENITY_DEDUCTED",
+                tableNo: roomNote,
+                amount: totalCost,
+                details: `Checklist deduction (${roomNote}): ${summary.join(", ")}`
+            });
+        }
+
+        const noteEl = document.getElementById("amenityRoomNote");
+        if (noteEl) noteEl.value = "";
+        setAllAmenityChecks(false);
+        showToast(`Deducted: ${summary.join(", ")}`);
+    } catch (err) {
+        console.error("Error deducting amenities:", err);
+        showToast("Failed to deduct items from inventory.");
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "✓ Deduct Selected Items from Inventory"; }
+    }
+}
+
+function renderAmenityConfigRows() {
+    const picker = document.getElementById("amenityInvPicker");
+    const list = document.getElementById("amenityConfigList");
+    if (!picker || !list) return;
+
+    const linkedIds = new Set(amenityChecklistItems.map((i) => i.inventoryId));
+    picker.innerHTML = '<option value="">-- Pick Item from Live Inventory --</option>';
+
+    // Show Housekeeping items first, then Kitchen
+    const sortedInv = [...allInventoryItems].sort((a, b) => {
+        const aIsHk = (a.category || "Kitchen") === "Housekeeping" ? 0 : 1;
+        const bIsHk = (b.category || "Kitchen") === "Housekeeping" ? 0 : 1;
+        if (aIsHk !== bIsHk) return aIsHk - bIsHk;
+        return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+
+    sortedInv.forEach((inv) => {
+        if (linkedIds.has(inv.id)) return;
+        const cat = inv.category || "Kitchen";
+        const opt = document.createElement("option");
+        opt.value = inv.id;
+        opt.textContent = `[${cat}] ${inv.name} (${inv.quantity || 0}${inv.unit || "pcs"})`;
+        picker.appendChild(opt);
+    });
+
+    if (amenityChecklistItems.length === 0) {
+        list.innerHTML = '<p style="color:#888; font-size:13px; margin:0;">No checklist items configured yet.</p>';
+        return;
+    }
+
+    list.innerHTML = "";
+    amenityChecklistItems.forEach((cfg, idx) => {
+        const live = allInventoryItems.find((i) => i.id === cfg.inventoryId);
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; padding:8px 10px; border:1px solid #ddd; border-radius:6px;";
+        row.innerHTML = `
+            <span style="flex:1; font-weight:600; color:#2b4227; font-size:13px;">
+                ${escapeInvHTML(live ? live.name : cfg.name)}
+                <small style="color:#666; font-weight:normal;">(Default qty: ${cfg.defaultQty})</small>
+            </span>
+            <button type="button" onclick="removeAmenityFromChecklist(${idx})" style="background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:11px;">Remove</button>
+        `;
+        list.appendChild(row);
+    });
+}
+
+async function addAmenityToChecklist() {
+    const invId = document.getElementById("amenityInvPicker")?.value;
+    const defaultQty = parseInt(document.getElementById("amenityDefaultQty")?.value) || 1;
+    const inv = allInventoryItems.find((i) => i.id === invId);
+    if (!inv) return showToast("Please pick an item from Live Inventory.");
+
+    const updated = [
+        ...amenityChecklistItems,
+        {
+            inventoryId: inv.id,
+            name: inv.name,
+            defaultQty: Math.max(1, defaultQty),
+            unit: inv.unit || "pcs"
+        }
+    ];
+
+    try {
+        await db.collection("settings").doc("amenity_checklist").set({ items: updated }, { merge: true });
+        showToast(`Added "${inv.name}" to checklist.`);
+    } catch (err) {
+        console.error("Error adding checklist item:", err);
+        showToast("Failed to save checklist.");
+    }
+}
+
+async function removeAmenityFromChecklist(idx) {
+    const updated = amenityChecklistItems.filter((_, i) => i !== idx);
+    try {
+        await db.collection("settings").doc("amenity_checklist").set({ items: updated }, { merge: true });
+        showToast("Removed from checklist.");
+    } catch (err) {
+        console.error("Error removing checklist item:", err);
+        showToast("Failed to update checklist.");
+    }
 }
