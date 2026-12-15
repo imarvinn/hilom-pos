@@ -471,6 +471,7 @@ function switchInvTab(tabName) {
         }
         if (typeof loadInventory === "function") loadInventory();
         if (typeof loadAmenityChecklist === "function") loadAmenityChecklist();
+        if (typeof loadAmenityLogs === "function") loadAmenityLogs();
     }
 }
 
@@ -1169,29 +1170,234 @@ function printAssetReport() {
 }
 
 // ==========================================
-// ROOM AMENITY CHECKLIST (CONNECTED TO LIVE INVENTORY)
+// ROOM AMENITY CHECKLIST (STANDALONE ROOMS + USAGE TRACKER)
 // ==========================================
+
+const DEFAULT_AMENITY_ROOMS = [
+    { id: "ar_family", name: "Family Room" },
+    { id: "ar_standard", name: "Standard Room" },
+    { id: "ar_shoreline", name: "Shoreline Room" },
+    { id: "ar_akina", name: "Akina Room" }
+];
 
 let amenityChecklistListener = null;
 let amenityChecklistItems = []; // [{ inventoryId, name, defaultQty, unit }]
+let amenityRooms = [];          // [{ id, name }]
+let amenityRoomsMap = {};       // { roomId: "Room Name" }
+let amenityLogsListener = null;
+let allAmenityLogs = [];
 let isAmenityConfigMode = false;
+
+function getLocalAmenityDateStr(d = new Date()) {
+    const offset = d.getTimezoneOffset();
+    return new Date(d.getTime() - offset * 60000).toISOString().split("T")[0];
+}
 
 function loadAmenityChecklist() {
     if (amenityChecklistListener !== null) {
+        renderAmenityRoomDropdowns();
+        renderAmenityRoomsManagerList();
         renderAmenityChecklistUI();
         return;
     }
 
-    amenityChecklistListener = db.collection("settings").doc("amenity_checklist").onSnapshot((doc) => {
-        amenityChecklistItems = (doc.exists && Array.isArray(doc.data().items))
-            ? doc.data().items
-            : [];
+    const docRef = db.collection("settings").doc("amenity_checklist");
+    amenityChecklistListener = docRef.onSnapshot((doc) => {
+        const data = doc.exists ? doc.data() : {};
+        amenityChecklistItems = Array.isArray(data.items) ? data.items : [];
+
+        // Seed default amenity rooms once if rooms field does not exist yet
+        if (!Array.isArray(data.rooms)) {
+            amenityRooms = [...DEFAULT_AMENITY_ROOMS];
+            docRef.set({ rooms: DEFAULT_AMENITY_ROOMS }, { merge: true })
+                .catch((err) => console.warn("Amenity rooms seed skipped:", err));
+        } else {
+            amenityRooms = data.rooms;
+        }
+
+        amenityRoomsMap = {};
+        amenityRooms.forEach((r) => {
+            if (r && r.id) amenityRoomsMap[r.id] = r.name || "Unnamed Room";
+        });
+
+        renderAmenityRoomDropdowns();
+        renderAmenityRoomsManagerList();
         renderAmenityChecklistUI();
+        renderAmenityUsageTracker();
     }, (err) => {
         console.error("Error loading amenity checklist:", err);
         const container = document.getElementById("amenityChecklistContainer");
         if (container) container.innerHTML = '<p style="color:#bd4b4b; font-size:13px; text-align:center;">Unable to load checklist. Check Firestore rules for settings/amenity_checklist.</p>';
     });
+}
+
+function renderAmenityRoomDropdowns() {
+    const issueSelect = document.getElementById("amenityRoomSelect");
+    const logFilter = document.getElementById("amenityLogRoomFilter");
+    const sorted = [...amenityRooms].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+    if (issueSelect) {
+        const prev = issueSelect.value;
+        issueSelect.innerHTML = '<option value="">-- Select Room --</option>';
+        sorted.forEach((r) => {
+            const opt = document.createElement("option");
+            opt.value = r.id;
+            opt.textContent = r.name;
+            issueSelect.appendChild(opt);
+        });
+        if (prev && amenityRoomsMap[prev]) issueSelect.value = prev;
+    }
+
+    if (logFilter) {
+        const prevFilter = logFilter.value || "ALL";
+        logFilter.innerHTML = '<option value="ALL">All Rooms</option>';
+        sorted.forEach((r) => {
+            const opt = document.createElement("option");
+            opt.value = r.id;
+            opt.textContent = r.name;
+            logFilter.appendChild(opt);
+        });
+        logFilter.value = (prevFilter === "ALL" || amenityRoomsMap[prevFilter]) ? prevFilter : "ALL";
+    }
+}
+
+function renderAmenityRoomsManagerList() {
+    const container = document.getElementById("amenityRoomsList");
+    if (!container) return;
+
+    const sorted = [...amenityRooms].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    if (sorted.length === 0) {
+        container.innerHTML = '<p style="color:#888; font-size:13px; margin:0;">No rooms added yet.</p>';
+        return;
+    }
+
+    container.innerHTML = "";
+    sorted.forEach((r) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; padding:8px 10px; border:1px solid #ddd; border-radius:6px;";
+
+        const label = document.createElement("span");
+        label.textContent = r.name;
+        label.style.cssText = "flex:1; font-weight:600; color:#2b4227; font-size:13px;";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.textContent = "Edit";
+        editBtn.style.cssText = "background:transparent; color:#4a6fa5; border:1px solid #4a6fa5; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;";
+        editBtn.onclick = () => editAmenityRoom(r.id, r.name);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.textContent = "Delete";
+        delBtn.style.cssText = "background:transparent; color:#bd4b4b; border:1px solid #bd4b4b; padding:4px 8px; border-radius:4px; cursor:pointer; font-size:11px;";
+        delBtn.onclick = () => deleteAmenityRoom(r.id, r.name);
+
+        row.append(label, editBtn, delBtn);
+        container.appendChild(row);
+    });
+}
+
+function openAmenityRoomsModal() {
+    loadAmenityChecklist();
+    document.getElementById("amenityRoomsModal")?.classList.remove("hidden");
+    setTimeout(() => document.getElementById("newAmenityRoomName")?.focus(), 50);
+}
+
+function closeAmenityRoomsModal() {
+    document.getElementById("amenityRoomsModal")?.classList.add("hidden");
+}
+
+async function addAmenityRoom() {
+    const input = document.getElementById("newAmenityRoomName");
+    if (!input) return;
+
+    const rawName = input.value.trim();
+    const name = typeof sanitizeHTML === "function" ? sanitizeHTML(rawName) : rawName.replace(/[<>]/g, "");
+    if (!name) return showToast("Please enter a room name.");
+
+    const exists = amenityRooms.some((r) => String(r.name || "").toLowerCase() === name.toLowerCase());
+    if (exists) return showToast(`"${name}" already exists.`);
+
+    const newRoom = { id: "ar_" + Date.now(), name: name };
+    const updated = [...amenityRooms, newRoom];
+
+    try {
+        await db.collection("settings").doc("amenity_checklist").set({ rooms: updated }, { merge: true });
+        input.value = "";
+        showToast(`Room "${name}" added!`);
+        const select = document.getElementById("amenityRoomSelect");
+        if (select) setTimeout(() => { select.value = newRoom.id; }, 150);
+    } catch (err) {
+        console.error("Error adding amenity room:", err);
+        showToast("Failed to add room.");
+    }
+}
+
+async function editAmenityRoom(roomId, currentName) {
+    const rawNew = window.hilomPrompt
+        ? await hilomPrompt("Edit amenity room name:", currentName)
+        : prompt("Edit amenity room name:", currentName);
+    if (!rawNew) return;
+
+    const trimmed = typeof sanitizeHTML === "function" ? sanitizeHTML(rawNew.trim()) : rawNew.trim().replace(/[<>]/g, "");
+    if (!trimmed || trimmed === currentName) return;
+
+    const duplicate = amenityRooms.some((r) => r.id !== roomId && String(r.name || "").toLowerCase() === trimmed.toLowerCase());
+    if (duplicate) return showToast(`"${trimmed}" already exists.`);
+
+    const updated = amenityRooms.map((r) => (r.id === roomId ? { ...r, name: trimmed } : r));
+
+    try {
+        await db.collection("settings").doc("amenity_checklist").set({ rooms: updated }, { merge: true });
+        showToast(`Renamed "${currentName}" to "${trimmed}".`);
+    } catch (err) {
+        console.error("Error renaming amenity room:", err);
+        showToast("Failed to rename room.");
+    }
+}
+
+async function deleteAmenityRoom(roomId, roomName) {
+    const confirmed = window.hilomConfirm
+        ? await hilomConfirm(`Delete "${roomName}" from the amenity room list? Past usage logs will remain saved.`)
+        : confirm(`Delete "${roomName}" from the amenity room list?`);
+    if (!confirmed) return;
+
+    const updated = amenityRooms.filter((r) => r.id !== roomId);
+    try {
+        await db.collection("settings").doc("amenity_checklist").set({ rooms: updated }, { merge: true });
+        showToast(`Room "${roomName}" deleted.`);
+    } catch (err) {
+        console.error("Error deleting amenity room:", err);
+        showToast("Failed to delete room.");
+    }
+}
+
+function loadAmenityLogs() {
+    if (amenityLogsListener !== null) {
+        renderAmenityUsageTracker();
+        return;
+    }
+
+    amenityLogsListener = db.collection("amenity_logs")
+        .orderBy("createdAt", "desc")
+        .limit(200)
+        .onSnapshot((snapshot) => {
+            allAmenityLogs = [];
+            snapshot.forEach((doc) => {
+                allAmenityLogs.push({ id: doc.id, ...doc.data() });
+            });
+            renderAmenityUsageTracker();
+        }, (err) => {
+            console.error("Error loading amenity logs:", err);
+            const summary = document.getElementById("amenityRoomSummaryContainer");
+            if (summary) summary.innerHTML = '<p style="color:#bd4b4b; font-size:13px;">Unable to load room usage logs. Check Firestore rules for amenity_logs.</p>';
+        });
+}
+
+function clearAmenityDateFilter() {
+    const dateEl = document.getElementById("amenityLogDateFilter");
+    if (dateEl) dateEl.value = "";
+    renderAmenityUsageTracker();
 }
 
 function toggleAmenityConfigMode() {
@@ -1271,7 +1477,13 @@ function adjustAmenityRowQty(idx, delta) {
 }
 
 async function confirmAmenityDeduction() {
-    const roomNote = (document.getElementById("amenityRoomNote")?.value || "").trim() || "Room Check-In";
+    const roomSelect = document.getElementById("amenityRoomSelect");
+    const roomId = roomSelect ? roomSelect.value : "";
+    const roomName = (roomId && amenityRoomsMap[roomId]) ? amenityRoomsMap[roomId] : "";
+    const note = (document.getElementById("amenityIssueNote")?.value || "").trim();
+
+    if (!roomId || !roomName) return showToast("Please select a room first.");
+
     const checkedBoxes = document.querySelectorAll(".amenity-check-item:checked");
     if (!checkedBoxes.length) return showToast("Check at least one item to deduct.");
 
@@ -1287,28 +1499,45 @@ async function confirmAmenityDeduction() {
             return showToast(`Not enough stock for ${live.name} (Available: ${live.quantity}).`);
         }
         deductions.push({
-            id: live.id,
+            inventoryId: live.id,
             name: live.name,
+            unit: live.unit || "pcs",
             cost: Number(live.cost) || 0,
-            deductQty: qty
+            qty: qty
         });
     }
 
     if (!deductions.length) return showToast("No valid items selected.");
 
     const btn = document.getElementById("confirmAmenityDeductBtn");
-    if (btn) { btn.disabled = true; btn.innerText = "Deducting..."; }
+    if (btn) { btn.disabled = true; btn.innerText = "Recording..."; }
 
     try {
         const batch = db.batch();
         let totalCost = 0;
+        let totalQty = 0;
         const summary = [];
 
         deductions.forEach((d) => {
-            const ref = db.collection("inventory").doc(d.id);
-            batch.update(ref, { quantity: firebase.firestore.FieldValue.increment(-d.deductQty) });
-            totalCost += d.deductQty * d.cost;
-            summary.push(`${d.deductQty}x ${d.name}`);
+            const ref = db.collection("inventory").doc(d.inventoryId);
+            batch.update(ref, { quantity: firebase.firestore.FieldValue.increment(-d.qty) });
+            totalCost += d.qty * d.cost;
+            totalQty += d.qty;
+            summary.push(`${d.qty}x ${d.name}`);
+        });
+
+        const logRef = db.collection("amenity_logs").doc();
+        const staffName = (window.currentStaffProfile && window.currentStaffProfile.name) || "Staff";
+        batch.set(logRef, {
+            roomId: roomId,
+            roomName: roomName,
+            note: note || "Room Replenishment",
+            items: deductions,
+            totalQty: totalQty,
+            totalCost: totalCost,
+            issuedBy: staffName,
+            dateStr: getLocalAmenityDateStr(),
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
         await batch.commit();
@@ -1317,22 +1546,101 @@ async function confirmAmenityDeduction() {
             window.recordAuditEvent({
                 category: "SECURITY",
                 action: "AMENITY_DEDUCTED",
-                tableNo: roomNote,
+                tableNo: roomName,
                 amount: totalCost,
-                details: `Checklist deduction (${roomNote}): ${summary.join(", ")}`
+                details: `${note ? `[${note}] ` : ""}Placed in ${roomName}: ${summary.join(", ")}`
             });
         }
 
-        const noteEl = document.getElementById("amenityRoomNote");
+        const noteEl = document.getElementById("amenityIssueNote");
         if (noteEl) noteEl.value = "";
         setAllAmenityChecks(false);
-        showToast(`Deducted: ${summary.join(", ")}`);
+        showToast(`Recorded for ${roomName}: ${summary.join(", ")}`);
     } catch (err) {
         console.error("Error deducting amenities:", err);
-        showToast("Failed to deduct items from inventory.");
+        showToast("Failed to record amenities. Check Firestore rules.");
     } finally {
-        if (btn) { btn.disabled = false; btn.innerText = "✓ Deduct Selected Items from Inventory"; }
+        if (btn) { btn.disabled = false; btn.innerText = "✓ Deduct & Record for Selected Room"; }
     }
+}
+
+function renderAmenityUsageTracker() {
+    const summaryContainer = document.getElementById("amenityRoomSummaryContainer");
+    const historyBody = document.getElementById("amenityHistoryList");
+    if (!summaryContainer || !historyBody) return;
+
+    const roomFilter = document.getElementById("amenityLogRoomFilter")?.value || "ALL";
+    const dateFilter = document.getElementById("amenityLogDateFilter")?.value || "";
+
+    const filteredLogs = allAmenityLogs.filter((log) => {
+        if (roomFilter !== "ALL" && log.roomId !== roomFilter) return false;
+        if (dateFilter && log.dateStr !== dateFilter) return false;
+        return true;
+    });
+
+    if (filteredLogs.length === 0) {
+        summaryContainer.innerHTML = '<p style="color:#888; font-size:13px; grid-column: 1 / -1;">No amenities recorded for the selected room/date yet.</p>';
+        historyBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:12px;">No issuance records found.</td></tr>';
+        return;
+    }
+
+    const roomTotals = {};
+    filteredLogs.forEach((log) => {
+        const liveRoomName = (log.roomId && amenityRoomsMap[log.roomId]) ? amenityRoomsMap[log.roomId] : (log.roomName || "Unassigned");
+        const key = log.roomId || liveRoomName;
+        if (!roomTotals[key]) {
+            roomTotals[key] = { roomName: liveRoomName, totalCost: 0, totalUnits: 0, items: {} };
+        }
+        roomTotals[key].totalCost += Number(log.totalCost) || 0;
+        (log.items || []).forEach((it) => {
+            const q = Number(it.qty) || 0;
+            roomTotals[key].totalUnits += q;
+            if (!roomTotals[key].items[it.name]) {
+                roomTotals[key].items[it.name] = { qty: 0, unit: it.unit || "pcs" };
+            }
+            roomTotals[key].items[it.name].qty += q;
+        });
+    });
+
+    summaryContainer.innerHTML = Object.values(roomTotals)
+        .sort((a, b) => a.roomName.localeCompare(b.roomName))
+        .map((room) => {
+            const itemLines = Object.entries(room.items)
+                .map(([name, info]) => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:2px 0; border-bottom:1px dashed #eee;"><span>${escapeInvHTML(name)}</span><strong>${info.qty}${escapeInvHTML(info.unit)}</strong></div>`)
+                .join("");
+
+            return `
+                <div style="background:#f9fbf9; border:1px solid #c8dac8; border-radius:8px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:2px solid #557a46; padding-bottom:4px;">
+                        <strong style="color:#2b4227; font-size:14px;">🚪 ${escapeInvHTML(room.roomName)}</strong>
+                        <span style="font-size:11px; font-weight:bold; color:#8c5d3a;">${room.totalUnits} total</span>
+                    </div>
+                    <div style="margin-bottom:8px;">${itemLines}</div>
+                    <div style="font-size:11px; color:#557a46; text-align:right; font-weight:bold;">Est. Cost: ₱${room.totalCost.toFixed(2)}</div>
+                </div>
+            `;
+        })
+        .join("");
+
+    historyBody.innerHTML = filteredLogs.slice(0, 50).map((log) => {
+        const liveRoomName = (log.roomId && amenityRoomsMap[log.roomId]) ? amenityRoomsMap[log.roomId] : (log.roomName || "Unassigned");
+        const timeStr = log.createdAt && typeof log.createdAt.toDate === "function"
+            ? log.createdAt.toDate().toLocaleString()
+            : (log.dateStr || "Just now");
+        const itemsText = (log.items || [])
+            .map((it) => `${it.qty}x ${it.name}`)
+            .join(", ");
+
+        return `
+            <tr style="border-bottom: 1px solid #eee;">
+                <td style="padding: 8px; color: #555; white-space: nowrap;">${escapeInvHTML(timeStr)}</td>
+                <td style="padding: 8px;"><span style="background:#f4ebe1; color:#8c5d3a; border:1px solid #d4a373; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; white-space:nowrap;">${escapeInvHTML(liveRoomName)}</span></td>
+                <td style="padding: 8px; font-weight: 600; color: #2b4227;">${escapeInvHTML(itemsText)}</td>
+                <td style="padding: 8px; color: #666;">${escapeInvHTML(log.note || "-")}</td>
+                <td style="padding: 8px; color: #555;">${escapeInvHTML(log.issuedBy || "Staff")}</td>
+            </tr>
+        `;
+    }).join("");
 }
 
 function renderAmenityConfigRows() {
@@ -1343,7 +1651,6 @@ function renderAmenityConfigRows() {
     const linkedIds = new Set(amenityChecklistItems.map((i) => i.inventoryId));
     picker.innerHTML = '<option value="">-- Pick Item from Live Inventory --</option>';
 
-    // Show Housekeeping items first, then Kitchen
     const sortedInv = [...allInventoryItems].sort((a, b) => {
         const aIsHk = (a.category || "Kitchen") === "Housekeeping" ? 0 : 1;
         const bIsHk = (b.category || "Kitchen") === "Housekeeping" ? 0 : 1;

@@ -351,7 +351,7 @@ body {
                 <button id="tabLiveInventory" style="flex: 1; padding: 12px; font-size: 16px; background-color: #557a46; color: white;" onclick="switchInvTab('live')"> Live Inventory Tracker</button>
                 <button id="tabShiftAnalysis" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('analysis')"> Shift Stock Analysis</button>
                 <button id="tabFixedAssets" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('assets')"> Fixed Assets</button>
-                <button id="tabAmenityChecklist" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('amenities')">🧴 Amenity Checklist</button>
+                <button id="tabAmenityChecklist" style="flex: 1; padding: 12px; font-size: 16px; background-color: #e0e5e0; color: #333;" onclick="switchInvTab('amenities')"> Amenity Checklist</button>
             </div>
 
             <!-- LIVE INVENTORY CARD -->
@@ -519,15 +519,21 @@ body {
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid #e0e5e0; padding-bottom: 10px; margin-bottom: 15px;">
                     <div>
                         <h2 style="color: #2b4227; margin: 0; border: none; padding: 0;">🧴 Room Amenity Checklist</h2>
-                        <p style="color: #666; font-size: 13px; margin: 4px 0 0 0;">Check the toiletries issued to a guest/room and deduct them straight from Live Inventory.</p>
+                        <p style="color: #666; font-size: 13px; margin: 4px 0 0 0;">Select a room, check the toiletries placed in it, and automatically deduct them from Live Inventory.</p>
                     </div>
-                    <button type="button" id="toggleAmenityConfigBtn" onclick="toggleAmenityConfigMode()" style="background: #8c5d3a; color: white; border: none; padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;">⚙️ Manage Checklist Items</button>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" onclick="openAmenityRoomsModal()" style="background: #557a46; color: white; border: none; padding: 9px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;">🚪 Manage Amenity Rooms</button>
+                        <button type="button" id="toggleAmenityConfigBtn" onclick="toggleAmenityConfigMode()" style="background: #8c5d3a; color: white; border: none; padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;">⚙️ Manage Checklist Items</button>
+                    </div>
                 </div>
 
                 <!-- ISSUE / DEDUCT VIEW -->
                 <div id="amenityIssueView">
                     <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 15px;">
-                        <input type="text" id="amenityRoomNote" placeholder="Room / Reference (e.g., Family Room, Shoreline Room, Restock)" style="flex: 1; min-width: 240px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
+                        <select id="amenityRoomSelect" style="flex: 1.2; min-width: 190px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-weight: bold; color: #2b4227;">
+                            <option value="">-- Select Room --</option>
+                        </select>
+                        <input type="text" id="amenityIssueNote" placeholder="Optional Note (e.g., Check-In, Restock, Extra Request)" style="flex: 1.5; min-width: 200px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
                         <button type="button" onclick="setAllAmenityChecks(true)" style="background: #e9ece9; color: #2b4227; border: 1px solid #c8dac8; padding: 9px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin: 0;">Select All</button>
                         <button type="button" onclick="setAllAmenityChecks(false)" style="background: #f5f5f5; color: #555; border: 1px solid #ddd; padding: 9px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin: 0;">Clear All</button>
                     </div>
@@ -536,25 +542,63 @@ body {
                         <p style="color:#888; font-size:13px; text-align:center;">Loading checklist...</p>
                     </div>
 
-                    <button type="button" id="confirmAmenityDeductBtn" class="add-btn" onclick="confirmAmenityDeduction()" style="width: 100%; padding: 13px; font-size: 15px; margin: 0;">✓ Deduct Selected Items from Inventory</button>
+                    <button type="button" id="confirmAmenityDeductBtn" class="add-btn" onclick="confirmAmenityDeduction()" style="width: 100%; padding: 13px; font-size: 15px; margin: 0;">✓ Deduct & Record for Selected Room</button>
+
+                    <!-- ROOM AMENITY USAGE SUMMARY & HISTORY -->
+                    <div style="margin-top: 28px; border-top: 2px dashed #ccc; padding-top: 18px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                            <h3 style="margin: 0; color: #2b4227;">📊 Amenities Issued by Room</h3>
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                <select id="amenityLogRoomFilter" onchange="renderAmenityUsageTracker()" style="padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; margin: 0; font-size: 13px;">
+                                    <option value="ALL">All Rooms</option>
+                                </select>
+                                <input type="date" id="amenityLogDateFilter" onchange="renderAmenityUsageTracker()" style="padding: 7px 10px; border: 1px solid #ccc; border-radius: 6px; margin: 0; font-size: 13px;" title="Filter by Date">
+                                <button type="button" onclick="clearAmenityDateFilter()" style="background: #e0e5e0; color: #333; border: none; padding: 8px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin: 0;">All Dates</button>
+                            </div>
+                        </div>
+
+                        <!-- PER-ROOM TOTALS CARDS -->
+                        <div id="amenityRoomSummaryContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-bottom: 18px;">
+                            <p style="color:#888; font-size:13px;">Loading room totals...</p>
+                        </div>
+
+                        <!-- DETAILED HISTORY TABLE -->
+                        <h4 style="margin: 0 0 8px 0; color: #666; font-size: 13px;">Recent Room Issuance History</h4>
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                                <thead>
+                                    <tr style="background: #e9ece9; border-bottom: 2px solid #557a46; text-align: left;">
+                                        <th style="padding: 8px;">Date & Time</th>
+                                        <th style="padding: 8px;">Room</th>
+                                        <th style="padding: 8px;">Amenities Placed</th>
+                                        <th style="padding: 8px;">Note</th>
+                                        <th style="padding: 8px;">Staff</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="amenityHistoryList">
+                                    <tr><td colspan="5" style="text-align:center; color:#888; padding:12px;">No room records yet.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- CONFIGURE CHECKLIST ITEMS VIEW -->
                 <div id="amenityConfigView" class="hidden">
-                    <p style="color: #666; font-size: 13px; margin-top: 0; margin-bottom: 12px;">Link items from your <strong>Live Inventory Tracker</strong> (e.g., Toothbrush, Toothpaste, Shampoo, Conditioner, Body Wash) and set the default quantity per issue.</p>
+                    <p style="color: #666; font-size: 13px; margin-top: 0; margin-bottom: 12px;">Link items from your <strong>Live Inventory Tracker</strong> (e.g., Toothbrush, Toothpaste, Shampoo, Conditioner, Body Wash) and set the default quantity per room.</p>
 
                     <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 15px;">
                         <select id="amenityInvPicker" style="flex: 2; min-width: 200px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
                             <option value="">-- Pick Item from Live Inventory --</option>
                         </select>
-                        <input type="number" id="amenityDefaultQty" value="2" min="1" placeholder="Default Qty" title="Default quantity per check-in" style="width: 110px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
+                        <input type="number" id="amenityDefaultQty" value="2" min="1" placeholder="Default Qty" title="Default quantity per room" style="width: 110px; margin: 0; padding: 10px; border: 1px solid #ccc; border-radius: 6px;">
                         <button type="button" class="add-btn" onclick="addAmenityToChecklist()" style="margin: 0; padding: 10px 16px;">+ Add to Checklist</button>
                     </div>
 
                     <div id="amenityConfigList" style="background: #f9f9f9; border: 1px solid #e0e5e0; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
                 </div>
             </div>
-        </div>
+            </div>
 
         <!-- ================= VIEW 3: MENU BUILDER ================= -->
             <div id="menuManageView" class="view-section hidden">
@@ -994,6 +1038,26 @@ body {
         </div>
     </div>
 </div>
+
+<!-- MANAGE AMENITY ROOMS MODAL -->
+    <div id="amenityRoomsModal" class="modal-overlay hidden no-print" style="z-index: 2700;" onclick="if(event.target === this) closeAmenityRoomsModal()">
+        <div class="modal-content" style="max-width: 460px; width: 92vw; text-align: left;">
+            <h2 style="border-bottom: 2px solid #e0e5e0; color: #2b4227; margin-top: 0; margin-bottom: 14px; padding-bottom: 10px;">Manage Amenity Rooms</h2>
+
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 16px;">
+                <input type="text" id="newAmenityRoomName" placeholder="e.g., Family Room, Shoreline Room, Akina Room" style="width: 100%; margin: 0; padding: 10px; box-sizing: border-box;" onkeydown="if(event.key === 'Enter') addAmenityRoom()">
+                <button type="button" class="add-btn" onclick="addAmenityRoom()" style="padding: 10px 14px; margin: 0;">+ Add</button>
+            </div>
+
+            <div id="amenityRoomsList" style="max-height: 280px; overflow-y: auto; background: #f9f9f9; border: 1px solid #e0e5e0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                <p style="color:#888; font-size:13px; margin:0;">Loading rooms...</p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr; margin-top: 16px;">
+                <button type="button" class="save-btn" onclick="closeAmenityRoomsModal()" style="padding: 11px; background: #2b4227; margin: 0;">Done</button>
+            </div>
+        </div>
+    </div>
 
 
     <!-- INVENTORY ITEM EDIT MODAL -->
@@ -1755,7 +1819,7 @@ body {
     <script src="rooms.js?v=2"></script>
     <script src="auth-nav.js"></script>
     <script src="pos-billing.js?v=4"></script>
-    <script src="inventory.js?v=7"></script>
+    <script src="inventory.js?v=8"></script>
     <script src="reports.js"></script>
     
     
